@@ -18,7 +18,7 @@ import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { AuthMessages } from "./auth.messages";
 import { CsrfGuard } from "./guards/csrf.guard";
-import { AuthRateLimitGuard, resetAuthRateLimits } from "./guards/auth-rate-limit.guard";
+import { AuthRateLimitGuard, authRateLimitBucketCount, resetAuthRateLimits } from "./guards/auth-rate-limit.guard";
 import { RefreshTokenRepository } from "./repository/refresh-token.repository";
 import { ResetTokenEntityRepository } from "./repository/reset-token.repository";
 import { JwtStrategy } from "./strategies/jwt.strategy";
@@ -229,6 +229,19 @@ describe("Auth v2 sessions over HTTP (in-memory database)", () => {
       expect(Number(limited.headers["retry-after"])).toBeLessThanOrEqual(900);
       // Another email from the same IP is not blocked by the pair limit.
       await login("other@x.pt").expect(401);
+    });
+
+    it("applies the pair limit to the normalized email and stops counting new emails once the IP is over its limit", async () => {
+      process.env.AUTH_LOGIN_LIMIT_PER_IP_EMAIL = "1";
+      process.env.AUTH_LOGIN_LIMIT_PER_IP = "3";
+      await login("ana@x.pt", "Wrong#Horse1").expect(401);
+      // Case and surrounding spaces do not open a new pair counter.
+      expect((await login("  ANA@X.PT ", "Wrong#Horse1").expect(429)).headers["retry-after"]).toBeDefined();
+      await login("b@x.pt").expect(401);
+      const before = authRateLimitBucketCount();
+      // Over the per-IP limit: 429 for any email, and huge distinct emails create no new counters (no memory growth).
+      for (let i = 0; i < 20; i++) await login(`${i}${"x".repeat(20_000)}@x.pt`).expect(429);
+      expect(authRateLimitBucketCount()).toBe(before);
     });
   });
 

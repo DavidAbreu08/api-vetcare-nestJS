@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, SetMetadata } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { Request, Response } from "express";
+import { createHash } from "crypto";
 import { applicationError } from "src/app/core/exceptions/application-error";
 import { ErrorMetadata } from "src/app/core/enums/error-metadata.enum";
 import { normalizeEmail } from "src/app/core/catalog";
@@ -23,10 +24,16 @@ type Rule = { key: string; limit: number; windowMs: number };
 const buckets = new Map<string, Bucket>();
 let lastSweep = 0;
 
+/** Full scans of expired buckets: every minute, or every second while the map is large (never on every request). */
 function sweep(now: number) {
-  if (now - lastSweep < 60_000 && buckets.size < 10_000) return;
+  if (now - lastSweep < (buckets.size < 10_000 ? 60_000 : 1_000)) return;
   lastSweep = now;
   for (const [key, bucket] of buckets) if (bucket.resetAt <= now) buckets.delete(key);
+}
+
+/** Test seam: number of live counters. */
+export function authRateLimitBucketCount(): number {
+  return buckets.size;
 }
 
 /** Test seam: forgets every counter. */
@@ -35,10 +42,13 @@ export function resetAuthRateLimits(): void {
   lastSweep = 0;
 }
 
-/** Counts one hit for every rule; returns the seconds to wait (Retry-After) when any limit is exceeded, else 0. */
+/**
+ * Counts one hit for each rule in order and returns the seconds to wait (Retry-After) when a limit is exceeded, else
+ * 0. Stops at the first exceeded rule, so a client over a broad limit (per IP) cannot create further narrower
+ * counters (per IP + email) and grow the map.
+ */
 export function hitRateLimits(rules: Rule[], now: number = Date.now()): number {
   sweep(now);
-  let retryAfter = 0;
   for (const rule of rules) {
     let bucket = buckets.get(rule.key);
     if (!bucket || bucket.resetAt <= now) {
@@ -46,9 +56,15 @@ export function hitRateLimits(rules: Rule[], now: number = Date.now()): number {
       buckets.set(rule.key, bucket);
     }
     bucket.count++;
-    if (bucket.count > rule.limit) retryAfter = Math.max(retryAfter, Math.ceil((bucket.resetAt - now) / 1000));
+    if (bucket.count > rule.limit) return Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
   }
-  return retryAfter;
+  return 0;
+}
+
+/** Fixed-size key part for the normalized email (the guard runs before validation, so its length is unbounded). */
+function emailKey(value: unknown): string {
+  const email = normalizeEmail(value);
+  return createHash("sha256").update(typeof email === "string" ? email : "", "utf8").digest("base64url");
 }
 
 function rulesFor(scope: AuthRateLimitScope, req: Request): Rule[] {
@@ -57,10 +73,11 @@ function rulesFor(scope: AuthRateLimitScope, req: Request): Rule[] {
   switch (scope) {
     case "login": {
       const windowMs = limits.login.windowSeconds * 1000;
-      const email = normalizeEmail((req.body as Record<string, unknown> | undefined)?.email);
-      const rules: Rule[] = [{ key: `login:ip:${ip}`, limit: limits.login.perIp, windowMs }];
-      rules.push({ key: `login:ip-email:${ip}:${typeof email === "string" ? email : ""}`, limit: limits.login.perIpEmail, windowMs });
-      return rules;
+      const email = emailKey((req.body as Record<string, unknown> | undefined)?.email);
+      return [
+        { key: `login:ip:${ip}`, limit: limits.login.perIp, windowMs },
+        { key: `login:ip-email:${ip}:${email}`, limit: limits.login.perIpEmail, windowMs },
+      ];
     }
     case "refresh":
       return [{ key: `refresh:ip:${ip}`, limit: limits.refresh.perIp, windowMs: limits.refresh.windowSeconds * 1000 }];
