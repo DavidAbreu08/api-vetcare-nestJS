@@ -25,7 +25,7 @@ export class UsersService {
   update(id: string, data: UpdateUserDto, actor: Actor) { return this.business.update(id, data, actor); }
   lockForUpdate(manager: EntityManager, id: string) { return this.business.lockForUpdate(manager, id); }
   lockCredentials(manager: EntityManager, id: string) { return this.business.lockCredentials(manager, id); }
-  setPasswordHash(manager: EntityManager, id: string, passwordHash: string, now: Date) { return this.business.setPasswordHash(manager, id, passwordHash, now); }
+  setPasswordHash(manager: EntityManager, id: string, passwordHash: string, now: Date, expectedHash?: string) { return this.business.setPasswordHash(manager, id, passwordHash, now, expectedHash); }
   getRoles(id: string) { return this.business.getRoles(id); }
   replaceRoles(id: string, roleIds: string[], actor: Actor) { return this.business.replaceRoles(id, roleIds, actor); }
 }

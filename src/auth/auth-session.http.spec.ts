@@ -50,7 +50,7 @@ function fakeDatabase() {
         return db.users.filter(u => u.id === p[0] && live(u)).map(u => ({ password_hash: u.passwordHash, is_active: u.isActive }));
       }
       if (sql.startsWith("UPDATE [dbo].[vc_users] SET [password_hash] = @0")) {
-        const user = db.users.find(u => u.id === p[2] && live(u) && u.isActive);
+        const user = db.users.find(u => u.id === p[2] && live(u) && u.isActive && (p[3] === undefined || u.passwordHash === p[3]));
         if (!user) return [];
         Object.assign(user, { passwordHash: p[0], passwordChangedAt: p[1] });
         return [{ id: user.id }];

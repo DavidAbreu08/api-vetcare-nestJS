@@ -204,8 +204,9 @@ export class AuthService {
     const passwordHash = await hashPassword(newPassword);
     const now = new Date();
     const created = await this.transaction(async manager => {
-      // The UPDATE of vc_users takes the account row lock before the token tables are touched (users -> tokens).
-      if (!(await this.userService.setPasswordHash(manager, user.id, passwordHash, now))) throw unauthorized();
+      // The UPDATE of vc_users takes the account row lock before the token tables are touched (users -> tokens). It
+      // only applies over the hash the current password was verified against: a change or reset committed meanwhile wins.
+      if (!(await this.userService.setPasswordHash(manager, user.id, passwordHash, now, user.passwordHash))) throw unauthorized();
       await this.resetTokenRepo.invalidatePending(manager, user.id, now);
       await this.refreshTokens.revokeAllForUser(manager, user.id, now, RefreshTokenRevocation.PASSWORD_CHANGED);
       return this.createSession(manager, user.id, randomUUID(), new Date(now.getTime() + authConfig().refreshTokenTtlDays * 86_400_000), now, client);

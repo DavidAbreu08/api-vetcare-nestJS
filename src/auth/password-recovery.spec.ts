@@ -64,8 +64,8 @@ function fakeDatabase() {
       if (sql.startsWith("UPDATE [dbo].[vc_users] SET [password_hash] = @0, [password_changed_at] = @1")) {
         db.statements.push("user");
         expect(sql).toContain("[deleted_at] IS NULL AND [is_active] = 1");
-        const [passwordHash, now, id] = params as [string, Date, string];
-        const user = db.users.find(u => u.id === id && u.deletedAt === null && u.isActive);
+        const [passwordHash, now, id, expectedHash] = params as [string, Date, string, string | undefined];
+        const user = db.users.find(u => u.id === id && u.deletedAt === null && u.isActive && (expectedHash === undefined || u.passwordHash === expectedHash));
         if (!user) return [];
         Object.assign(user, { passwordHash, passwordChangedAt: now });
         return [{ id }];
@@ -405,6 +405,20 @@ describe("Password recovery", () => {
       await expect(auth.changePassword("U-1", "Old#12345678", PASSWORD, "Other#123456", client)).rejects.toThrow(new BadRequestException(AuthMessages.PASSWORD_CONFIRMATION_MISMATCH));
       await expect(auth.changePassword("U-1", "Old#12345678", "Old#12345678", "Old#12345678", client)).rejects.toThrow(new BadRequestException(AuthMessages.PASSWORD_UNCHANGED));
       expect(fake.db.statements).toEqual([]);
+    });
+
+    it("never overwrites a password reset that committed after the current password was verified", async () => {
+      addUser();
+      const original = fake.dataSource.transaction.getMockImplementation()!;
+      fake.dataSource.transaction.mockImplementationOnce(async (work: any) => {
+        // A reset commits between the verification of oldPassword and this transaction.
+        // (a new row object: the fake repository returns the stored object, which changePassword still holds)
+        fake.db.users[0] = { ...fake.db.users[0], passwordHash: "hash-set-by-reset" };
+        return original(work);
+      });
+      await expect(auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD, client)).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(fake.db.users[0]).toMatchObject({ passwordHash: "hash-set-by-reset", passwordChangedAt: null });
+      expect(fake.db.sessions).toHaveLength(0);
     });
   });
 });

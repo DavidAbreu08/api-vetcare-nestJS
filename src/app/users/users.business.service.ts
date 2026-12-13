@@ -251,13 +251,18 @@ export class UsersBusinessService {
 
   /**
    * Sets the password hash and password_changed_at (which revokes JWTs issued before it) inside the caller's
-   * transaction, only for an active, non-deleted account. Returns false when no row was updated.
+   * transaction, only for an active, non-deleted account. With expectedHash the update also requires the stored hash
+   * to be exactly that one (the hash the current password was verified against), so a concurrent change or reset that
+   * committed in between is never overwritten. Returns false when no row was updated.
    */
-  async setPasswordHash(manager: EntityManager, id: string, passwordHash: string, now: Date): Promise<boolean> {
+  async setPasswordHash(manager: EntityManager, id: string, passwordHash: string, now: Date, expectedHash?: string): Promise<boolean> {
+    const params = [new MssqlParameter(passwordHash, "nvarchar", 255), utcInstantParam(now), uuidParam(id)];
+    if (expectedHash !== undefined) params.push(new MssqlParameter(expectedHash, "nvarchar", 255));
     const rows: unknown[] = await manager.query(
       "UPDATE [dbo].[vc_users] SET [password_hash] = @0, [password_changed_at] = @1, [updated_at] = @1 OUTPUT inserted.[id] " +
-      "WHERE [id] = @2 AND [deleted_at] IS NULL AND [is_active] = 1",
-      [new MssqlParameter(passwordHash, "nvarchar", 255), utcInstantParam(now), uuidParam(id)],
+      "WHERE [id] = @2 AND [deleted_at] IS NULL AND [is_active] = 1" +
+      (expectedHash !== undefined ? " AND [password_hash] COLLATE Latin1_General_100_BIN2 = @3" : ""),
+      params,
     );
     return rows?.length === 1;
   }
