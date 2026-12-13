@@ -1,3 +1,4 @@
+import { JsonBodyGuard } from "src/app/core/guards/json-body/json-body.guard";
 import { GUARDS_METADATA } from "@nestjs/common/constants";
 import { ThrottlerGuard } from "@nestjs/throttler";
 import { AuthController, FORGOT_PASSWORD_LIMIT, PASSWORD_RECOVERY_THROTTLE_TTL_MS, RESET_PASSWORD_LIMIT } from "./auth.controller";
@@ -24,6 +25,7 @@ describe("AuthController rate limiting", () => {
       expect(throttle(handler).guards).not.toContain(ThrottlerGuard);
       expect(throttle(handler).limit).toBeUndefined();
     }
-    expect(Reflect.getMetadata(GUARDS_METADATA, AuthController)).toBeUndefined();
+    // The only class-level guard is the JSON body check (R-34): no throttling for every route.
+    expect(Reflect.getMetadata(GUARDS_METADATA, AuthController)).toEqual([JsonBodyGuard]);
   });
 });

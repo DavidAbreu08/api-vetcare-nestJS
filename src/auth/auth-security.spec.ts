@@ -1,3 +1,4 @@
+import { JsonBodyGuard } from "src/app/core/guards/json-body/json-body.guard";
 import { GUARDS_METADATA, HTTP_CODE_METADATA } from "@nestjs/common/constants";
 import { validate } from "class-validator";
 import { plainToInstance } from "class-transformer";
@@ -125,7 +126,8 @@ describe("Auth rate limits", () => {
 
   it("limits public registration per IP", () => {
     const store = UsersController.prototype.store;
-    expect(Reflect.getMetadata(GUARDS_METADATA, store)).toEqual([AuthRateLimitGuard]);
+    // The JSON body check (415) runs before the registration limit (R-34).
+    expect(Reflect.getMetadata(GUARDS_METADATA, store)).toEqual([JsonBodyGuard, AuthRateLimitGuard]);
     expect(Reflect.getMetadata("vetcare:auth-rate-limit", store)).toBe("register");
     expect(Reflect.getMetadata(HTTP_CODE_METADATA, store)).toBe(201);
   });
