@@ -364,6 +364,14 @@ describe("Auth v2 sessions over HTTP (in-memory database)", () => {
       user.isActive = false;
       await me(session.body.result.accessToken).expect(401);
     });
+
+    it("reflects a role change on the next request with the same access token (R-07)", async () => {
+      addUser();
+      const session = await login().expect(200);
+      expect(session.body.result.user.roles).toEqual(["CLIENT"]);
+      flags = { isAdmin: true, isEmployee: false, isClient: false };
+      expect((await me(session.body.result.accessToken).expect(200)).body.result.roles).toEqual(["ADMIN"]);
+    });
   });
 
   describe("POST /auth/change-password", () => {
