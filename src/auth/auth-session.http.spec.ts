@@ -1,0 +1,412 @@
+import "src/force-utc";
+import { INestApplication, ValidationPipe } from "@nestjs/common";
+import { JwtModule, JwtService } from "@nestjs/jwt";
+import { PassportModule } from "@nestjs/passport";
+import { Test } from "@nestjs/testing";
+import { ThrottlerModule } from "@nestjs/throttler";
+import { hashSync } from "bcrypt";
+import { createHash } from "crypto";
+import * as request from "supertest";
+import { DataSource, MssqlParameter } from "typeorm";
+import { configureApiRouting } from "src/api-routing";
+import { HttpResponseModule } from "src/app/core/http-response.module";
+import { PersistenceService } from "src/app/core/persistence/persistence.service";
+import { UsersBusinessService } from "src/app/users/users.business.service";
+import { UsersService } from "src/app/users/users.service";
+import { EmailService } from "src/email/email.service";
+import { AuthController } from "./auth.controller";
+import { AuthService } from "./auth.service";
+import { AuthMessages } from "./auth.messages";
+import { CsrfGuard } from "./guards/csrf.guard";
+import { AuthRateLimitGuard, resetAuthRateLimits } from "./guards/auth-rate-limit.guard";
+import { RefreshTokenRepository } from "./repository/refresh-token.repository";
+import { ResetTokenEntityRepository } from "./repository/reset-token.repository";
+import { JwtStrategy } from "./strategies/jwt.strategy";
+import { PASSWORD_POLICY } from "./password-policy";
+
+type UserRow = { id: string; email: string; name: string; isActive: boolean; deletedAt: Date | null; passwordHash: string; passwordChangedAt: Date | null; profilePictureUrl: string | null };
+type SessionRow = {
+  id: string; userId: string; familyId: string; tokenHash: Buffer; createdAt: Date; expiresAt: Date; lastUsedAt: Date | null;
+  revokedAt: Date | null; revokedReason: string | null; replacedBy: string | null; userAgent: string | null; ipAddress: string | null;
+};
+type ResetRow = { userId: string; tokenHash: Buffer; expiresAt: Date; usedAt: Date | null };
+
+const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest();
+const PASSWORD = "Correct#Horse1";
+const NEW_PASSWORD = "Battery#Staple2";
+const XHR = { "X-Requested-With": "XMLHttpRequest" };
+
+/** In-memory stand-in executing the statements of RefreshTokenRepository, ResetTokenEntityRepository and UsersBusinessService. */
+function fakeDatabase() {
+  const db = { users: [] as UserRow[], sessions: [] as SessionRow[], resets: [] as ResetRow[] };
+  const columns = (r: SessionRow) => ({ id: r.id, user_id: r.userId, family_id: r.familyId, expires_at: r.expiresAt, revoked_at: r.revokedAt, revoked_reason: r.revokedReason, replaced_by: r.replacedBy });
+  const live = (u: UserRow) => u.deletedAt === null;
+  const manager = {
+    query: jest.fn(async (sql: string, typed: MssqlParameter[] = []) => {
+      expect(typed.every(p => p instanceof MssqlParameter)).toBe(true);
+      const p = typed.map(param => param.value) as any[];
+      if (sql.startsWith("SELECT 1 AS [locked] FROM [dbo].[vc_users]")) return db.users.filter(u => u.id === p[0]).map(() => ({ locked: 1 }));
+      if (sql.startsWith("SELECT [password_hash], [is_active] FROM [dbo].[vc_users] WITH (UPDLOCK, ROWLOCK)")) {
+        return db.users.filter(u => u.id === p[0] && live(u)).map(u => ({ password_hash: u.passwordHash, is_active: u.isActive }));
+      }
+      if (sql.startsWith("UPDATE [dbo].[vc_users] SET [password_hash] = @0")) {
+        const user = db.users.find(u => u.id === p[2] && live(u) && u.isActive);
+        if (!user) return [];
+        Object.assign(user, { passwordHash: p[0], passwordChangedAt: p[1] });
+        return [{ id: user.id }];
+      }
+      if (sql.startsWith("SELECT [id], [user_id], [family_id]")) return db.sessions.filter(r => r.tokenHash.equals(p[0])).map(columns);
+      if (sql.startsWith("INSERT INTO [dbo].[vc_refresh_tokens]")) {
+        db.sessions.push({ id: p[0], userId: p[1], familyId: p[2], tokenHash: p[3], createdAt: p[4], expiresAt: p[5], userAgent: p[6], ipAddress: p[7], lastUsedAt: null, revokedAt: null, revokedReason: null, replacedBy: null });
+        return undefined;
+      }
+      if (sql.startsWith("UPDATE [dbo].[vc_refresh_tokens] SET [revoked_at] = @0, [last_used_at] = @0")) {
+        const rows = db.sessions.filter(r => r.id === p[3] && r.revokedAt === null);
+        rows.forEach(r => Object.assign(r, { revokedAt: p[0], lastUsedAt: p[0], revokedReason: p[1], replacedBy: p[2] }));
+        return rows.map(r => ({ id: r.id }));
+      }
+      if (sql.startsWith("UPDATE [dbo].[vc_refresh_tokens] SET [revoked_at] = @0, [revoked_reason] = @1 WHERE [family_id] = @2")) {
+        db.sessions.filter(r => r.familyId === p[2] && r.revokedAt === null).forEach(r => Object.assign(r, { revokedAt: p[0], revokedReason: p[1] }));
+        return undefined;
+      }
+      if (sql.startsWith("UPDATE [dbo].[vc_refresh_tokens] SET [revoked_at] = @0, [revoked_reason] = @1 WHERE [user_id] = @2")) {
+        db.sessions.filter(r => r.userId === p[2] && r.revokedAt === null).forEach(r => Object.assign(r, { revokedAt: p[0], revokedReason: p[1] }));
+        return undefined;
+      }
+      if (sql.startsWith("SELECT 1 AS [active] FROM [dbo].[vc_refresh_tokens] WHERE [token_hash] = @0")) {
+        return db.sessions.filter(r => r.tokenHash.equals(p[0]) && r.revokedAt === null && r.expiresAt > p[1]).map(() => ({ active: 1 }));
+      }
+      if (sql.startsWith("SELECT TOP (1) 1 AS [active] FROM [dbo].[vc_refresh_tokens]")) {
+        return db.sessions.filter(r => r.familyId === p[0] && r.userId === p[1] && r.revokedAt === null && r.expiresAt > p[2]).map(() => ({ active: 1 }));
+      }
+      if (sql.startsWith("SELECT [user_id] FROM [dbo].[vc_reset_tokens]")) {
+        return db.resets.filter(t => t.tokenHash.equals(p[0]) && t.usedAt === null && t.expiresAt > p[1]).map(t => ({ user_id: t.userId }));
+      }
+      if (sql.startsWith("UPDATE [dbo].[vc_reset_tokens] SET [used_at] = @0 OUTPUT")) {
+        const rows = db.resets.filter(t => t.tokenHash.equals(p[1]) && t.userId === p[2] && t.usedAt === null && t.expiresAt > p[0]);
+        rows.forEach(t => (t.usedAt = p[0]));
+        return rows.map(() => ({ id: "T" }));
+      }
+      if (sql.startsWith("UPDATE [dbo].[vc_reset_tokens] SET [used_at] = @0 WHERE [user_id] = @1")) {
+        db.resets.filter(t => t.userId === p[1] && t.usedAt === null).forEach(t => (t.usedAt = p[0]));
+        return undefined;
+      }
+      throw new Error(`Unexpected SQL: ${sql}`);
+    }),
+  };
+  const dataSource = { manager, transaction: jest.fn(async (work: (m: unknown) => Promise<unknown>) => work(manager)) };
+  const usersRepository = {
+    findOne: jest.fn(async ({ where }: any) => db.users.find(u => live(u) && Object.entries(where).every(([key, value]) => (u as any)[key] === value)) ?? null),
+  };
+  return { db, dataSource, usersRepository };
+}
+
+const cookieOf = (response: request.Response): string | undefined => {
+  const header = response.headers["set-cookie"] as unknown as string[] | undefined;
+  return header?.find(cookie => cookie.startsWith("vc_rt="));
+};
+const tokenOf = (response: request.Response) => /^vc_rt=([^;]*)/.exec(cookieOf(response) ?? "")?.[1] ?? "";
+
+describe("Auth v2 sessions over HTTP (in-memory database)", () => {
+  const originalEnv = { ...process.env };
+  let app: INestApplication;
+  let fake: ReturnType<typeof fakeDatabase>;
+  let flags: { isAdmin: boolean; isEmployee: boolean; isClient: boolean };
+  let employeeProfile: { id: string; terminationDate: string | null } | null;
+  const http = () => request(app.getHttpServer());
+
+  const addUser = (overrides: Partial<UserRow> = {}) => {
+    const user: UserRow = { id: "u-1", email: "ana@x.pt", name: "Ana", isActive: true, deletedAt: null, passwordHash: hashSync(PASSWORD, 4), passwordChangedAt: null, profilePictureUrl: null, ...overrides };
+    fake.db.users.push(user);
+    return user;
+  };
+  const login = (email = "ana@x.pt", password = PASSWORD) => http().post("/api/vetcare/auth/login").send({ email, password });
+  const refresh = (token?: string) => {
+    const pending = http().post("/api/vetcare/auth/refresh").set(XHR);
+    return token === undefined ? pending : pending.set("Cookie", `vc_rt=${token}`);
+  };
+  const me = (accessToken: string) => http().get("/api/vetcare/auth/me").set("Authorization", `Bearer ${accessToken}`);
+
+  beforeAll(async () => {
+    process.env.JWT_SECRET_KEY = "auth-session-http-spec-secret";
+    process.env.CORS_ORIGINS = "http://localhost:4200";
+    process.env.AUTH_COOKIE_SECURE = "false";
+    fake = fakeDatabase();
+    const employees = { findOne: jest.fn(async () => employeeProfile) };
+    const settings = { systemRoleFlags: jest.fn(async () => flags), resolveRoleId: jest.fn(async () => "r-employee") };
+    const membership = { activeRolesOf: jest.fn(async () => []) };
+    const business = new UsersBusinessService(new PersistenceService(), fake.dataSource as any, fake.usersRepository as any, employees as any, {} as any, settings as any, membership as any, {} as any);
+    const module = await Test.createTestingModule({
+      imports: [PassportModule, HttpResponseModule, JwtModule.register({ secret: process.env.JWT_SECRET_KEY }), ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }])],
+      controllers: [AuthController],
+      providers: [
+        AuthService, JwtStrategy, CsrfGuard, AuthRateLimitGuard, RefreshTokenRepository, PersistenceService,
+        { provide: UsersService, useValue: new UsersService(business) },
+        { provide: EmailService, useValue: { sendResetPasswordEmail: jest.fn() } },
+        { provide: ResetTokenEntityRepository, useValue: new ResetTokenEntityRepository({ createEntityManager: () => ({}) } as any) },
+        { provide: DataSource, useValue: fake.dataSource },
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    configureApiRouting(app);
+    app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true, forbidUnknownValues: true }));
+    await app.init();
+  });
+
+  beforeEach(() => {
+    fake.db.users = [];
+    fake.db.sessions = [];
+    fake.db.resets = [];
+    flags = { isAdmin: false, isEmployee: false, isClient: true };
+    employeeProfile = null;
+    resetAuthRateLimits();
+    for (const key of Object.keys(process.env)) if (key.startsWith("AUTH_") && key !== "AUTH_COOKIE_SECURE") delete process.env[key];
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  describe("POST /auth/login", () => {
+    it("returns AuthSessionDto and sets the HttpOnly SameSite=Strict refresh cookie on the auth path", async () => {
+      addUser();
+      const response = await login(" Ana@X.pt ").expect(200);
+      expect(response.body).toEqual({
+        status: 200, success: true, friendlyMessage: AuthMessages.SIGNED_IN,
+        result: {
+          accessToken: expect.any(String), tokenType: "Bearer", expiresIn: 900,
+          user: { id: "u-1", name: "Ana", email: "ana@x.pt", roles: ["CLIENT"], profilePictureUrl: null, mustChangePassword: false },
+        },
+      });
+      const cookie = cookieOf(response)!;
+      expect(cookie).toMatch(/^vc_rt=[A-Za-z0-9_-]{43}; Max-Age=259(1999|2000); Path=\/api\/vetcare\/auth; Expires=.+; HttpOnly; SameSite=Strict$/);
+      expect(fake.db.sessions).toHaveLength(1);
+      expect(fake.db.sessions[0].tokenHash.equals(sha256(tokenOf(response)))).toBe(true);
+      const payload = new JwtService({ secret: process.env.JWT_SECRET_KEY }).verify(response.body.result.accessToken);
+      expect(Object.keys(payload).sort()).toEqual(["exp", "iat", "jti", "sid", "sub"]);
+      expect(payload).toMatchObject({ sub: "u-1", sid: fake.db.sessions[0].familyId });
+    });
+
+    it("lists the system role codes ADMIN, EMPLOYEE, CLIENT in that order", async () => {
+      addUser();
+      flags = { isAdmin: true, isEmployee: true, isClient: true };
+      employeeProfile = { id: "e-1", terminationDate: null };
+      expect((await login().expect(200)).body.result.user.roles).toEqual(["ADMIN", "EMPLOYEE", "CLIENT"]);
+      // EMPLOYEE requires an active employee profile (same rule as authorization).
+      employeeProfile = null;
+      expect((await login().expect(200)).body.result.user.roles).toEqual(["ADMIN", "CLIENT"]);
+    });
+
+    it("answers the same 401 for an unknown email, a wrong password and an inactive account", async () => {
+      addUser();
+      addUser({ id: "u-2", email: "off@x.pt", isActive: false });
+      const bodies: unknown[] = [];
+      for (const [email, password] of [["nobody@x.pt", PASSWORD], ["ana@x.pt", "Wrong#Horse1"], ["off@x.pt", PASSWORD]]) {
+        const response = await login(email, password).expect(401);
+        expect(cookieOf(response)).toBeUndefined();
+        bodies.push(response.body);
+      }
+      expect(bodies[0]).toEqual({ status: 401, success: false, result: null, errorMetadata: "UNAUTHORIZED", friendlyMessage: AuthMessages.INVALID_CREDENTIALS });
+      expect(bodies[1]).toEqual(bodies[0]);
+      expect(bodies[2]).toEqual(bodies[0]);
+      expect(fake.db.sessions).toHaveLength(0);
+    });
+
+    it("answers 400 VALIDATION_ERROR for a missing password", async () => {
+      const response = await http().post("/api/vetcare/auth/login").send({ email: "ana@x.pt" }).expect(400);
+      expect(response.body).toMatchObject({ errorMetadata: "VALIDATION_ERROR" });
+    });
+
+    it("answers 429 with Retry-After after the per IP + email limit", async () => {
+      process.env.AUTH_LOGIN_LIMIT_PER_IP_EMAIL = "2";
+      addUser();
+      await login("ana@x.pt", "Wrong#Horse1").expect(401);
+      await login("ana@x.pt", "Wrong#Horse1").expect(401);
+      const limited = await login().expect(429);
+      expect(limited.body).toMatchObject({ status: 429, errorMetadata: "TOO_MANY_REQUESTS", result: null });
+      expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+      expect(Number(limited.headers["retry-after"])).toBeLessThanOrEqual(900);
+      // Another email from the same IP is not blocked by the pair limit.
+      await login("other@x.pt").expect(401);
+    });
+  });
+
+  describe("POST /auth/refresh", () => {
+    it("rotates the refresh token in the same session and returns a new access token", async () => {
+      addUser();
+      const first = await login().expect(200);
+      const rotated = await refresh(tokenOf(first)).expect(200);
+      expect(rotated.body.result).toMatchObject({ tokenType: "Bearer", user: { id: "u-1" } });
+      expect(tokenOf(rotated)).not.toBe(tokenOf(first));
+      const [old, successor] = fake.db.sessions;
+      expect(old).toMatchObject({ revokedReason: "ROTATED", replacedBy: successor.id, lastUsedAt: expect.any(Date) });
+      expect(successor).toMatchObject({ familyId: old.familyId, expiresAt: old.expiresAt, revokedAt: null });
+      await me(rotated.body.result.accessToken).expect(200);
+    });
+
+    it("returns the same successor within the grace window, then treats reuse as theft and revokes the session", async () => {
+      addUser();
+      const first = await login().expect(200);
+      const t1 = tokenOf(first);
+      const rotated = await refresh(t1).expect(200);
+      const concurrent = await refresh(t1).expect(200);
+      expect(tokenOf(concurrent)).toBe(tokenOf(rotated));
+      expect(fake.db.sessions).toHaveLength(2);
+
+      // Outside the grace window the same token is a reuse: 401, cookie cleared, whole family revoked.
+      fake.db.sessions[0].revokedAt = new Date(Date.now() - 11_000);
+      const reuse = await refresh(t1).expect(401);
+      expect(cookieOf(reuse)).toMatch(/^vc_rt=; Path=\/api\/vetcare\/auth; Expires=Thu, 01 Jan 1970/);
+      expect(fake.db.sessions[1]).toMatchObject({ revokedReason: "REUSE_DETECTED" });
+      await refresh(tokenOf(rotated)).expect(401);
+      // Access tokens of the revoked session stop working at once.
+      await me(rotated.body.result.accessToken).expect(401);
+      await me(first.body.result.accessToken).expect(401);
+    });
+
+    it("answers 401 and clears the cookie without a cookie, for an unknown or expired token and for an inactive account", async () => {
+      const user = addUser();
+      const missing = await refresh().expect(401);
+      expect(missing.body).toMatchObject({ errorMetadata: "UNAUTHORIZED", friendlyMessage: AuthMessages.INVALID_SESSION });
+      expect(cookieOf(missing)).toMatch(/^vc_rt=;/);
+      expect(cookieOf(await refresh("A".repeat(43)).expect(401))).toMatch(/^vc_rt=;/);
+
+      const expired = tokenOf(await login().expect(200));
+      fake.db.sessions[0].expiresAt = new Date(Date.now() - 1000);
+      expect(cookieOf(await refresh(expired).expect(401))).toMatch(/^vc_rt=;/);
+
+      const active = tokenOf(await login().expect(200));
+      user.isActive = false;
+      expect(cookieOf(await refresh(active).expect(401))).toMatch(/^vc_rt=;/);
+    });
+
+    it("answers 403 without X-Requested-With or from an origin outside CORS_ORIGINS", async () => {
+      addUser();
+      const token = tokenOf(await login().expect(200));
+      const noHeader = await http().post("/api/vetcare/auth/refresh").set("Cookie", `vc_rt=${token}`).expect(403);
+      expect(noHeader.body).toMatchObject({ errorMetadata: "FORBIDDEN", friendlyMessage: AuthMessages.CSRF_HEADER_REQUIRED });
+      await refresh(token).set("Origin", "https://evil.example").expect(403);
+      await refresh(token).set("Origin", "http://localhost:4200").expect(200);
+    });
+
+    it("answers 429 with Retry-After after the per-IP limit", async () => {
+      process.env.AUTH_REFRESH_LIMIT_PER_IP = "1";
+      await refresh().expect(401);
+      const limited = await refresh().expect(429);
+      expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+    });
+  });
+
+  describe("POST /auth/logout and /auth/logout-all", () => {
+    it("revokes the session and clears the cookie; idempotent without or with an invalid cookie", async () => {
+      addUser();
+      const session = await login().expect(200);
+      const out = await http().post("/api/vetcare/auth/logout").set(XHR).set("Cookie", `vc_rt=${tokenOf(session)}`).expect(204);
+      expect(out.text).toBe("");
+      expect(cookieOf(out)).toMatch(/^vc_rt=;/);
+      expect(fake.db.sessions[0]).toMatchObject({ revokedReason: "LOGOUT" });
+      await me(session.body.result.accessToken).expect(401);
+      await http().post("/api/vetcare/auth/logout").set(XHR).set("Cookie", `vc_rt=${tokenOf(session)}`).expect(204);
+      await http().post("/api/vetcare/auth/logout").set(XHR).expect(204);
+      await http().post("/api/vetcare/auth/logout").set(XHR).set("Cookie", "vc_rt=garbage").expect(204);
+    });
+
+    it("answers 403 without X-Requested-With", async () => {
+      await http().post("/api/vetcare/auth/logout").expect(403);
+    });
+
+    it("logout-all revokes every session of the account", async () => {
+      addUser();
+      const a = await login().expect(200);
+      const b = await login().expect(200);
+      const out = await http().post("/api/vetcare/auth/logout-all").set("Authorization", `Bearer ${a.body.result.accessToken}`).expect(204);
+      expect(cookieOf(out)).toMatch(/^vc_rt=;/);
+      expect(fake.db.sessions.every(row => row.revokedReason === "LOGOUT_ALL")).toBe(true);
+      await me(b.body.result.accessToken).expect(401);
+      await refresh(tokenOf(b)).expect(401);
+      await http().post("/api/vetcare/auth/logout-all").expect(401);
+    });
+  });
+
+  describe("GET /auth/me and access tokens", () => {
+    it("returns AuthUserDto", async () => {
+      addUser({ profilePictureUrl: "https://cdn/x.png" });
+      const session = await login().expect(200);
+      const response = await me(session.body.result.accessToken).expect(200);
+      expect(response.body.result).toEqual({ id: "u-1", name: "Ana", email: "ana@x.pt", roles: ["CLIENT"], profilePictureUrl: "https://cdn/x.png", mustChangePassword: false });
+    });
+
+    it("answers 401 (never 403 or 500) for expired, malformed and sid-less tokens", async () => {
+      addUser();
+      const jwt = new JwtService({ secret: process.env.JWT_SECRET_KEY });
+      await me(jwt.sign({ sub: "u-1", sid: "f", exp: 1 })).expect(401);
+      await me("not-a-jwt").expect(401);
+      await me(jwt.sign({ sub: "u-1" })).expect(401);
+    });
+
+    it("a deactivated account loses access with its current access token", async () => {
+      const user = addUser();
+      const session = await login().expect(200);
+      user.isActive = false;
+      await me(session.body.result.accessToken).expect(401);
+    });
+  });
+
+  describe("POST /auth/change-password", () => {
+    const change = (accessToken: string, body: object) =>
+      http().post("/api/vetcare/auth/change-password").set("Authorization", `Bearer ${accessToken}`).send(body);
+
+    it("revokes every other session and returns a new one with a new cookie", async () => {
+      addUser();
+      const current = await login().expect(200);
+      const other = await login().expect(200);
+      const response = await change(current.body.result.accessToken, { oldPassword: PASSWORD, newPassword: NEW_PASSWORD, confirmNewPassword: NEW_PASSWORD }).expect(200);
+      expect(response.body.result).toMatchObject({ accessToken: expect.any(String), tokenType: "Bearer", user: { id: "u-1" } });
+      expect(cookieOf(response)).toMatch(/^vc_rt=[A-Za-z0-9_-]{43};/);
+      await me(response.body.result.accessToken).expect(200);
+      await me(other.body.result.accessToken).expect(401);
+      await me(current.body.result.accessToken).expect(401);
+      await refresh(tokenOf(other)).expect(401);
+      await refresh(tokenOf(response)).expect(200);
+    });
+
+    it("answers 400 INVALID_VALUE for a wrong current password and keeps the session", async () => {
+      addUser();
+      const session = await login().expect(200);
+      const response = await change(session.body.result.accessToken, { oldPassword: "Wrong#Horse1", newPassword: NEW_PASSWORD, confirmNewPassword: NEW_PASSWORD }).expect(400);
+      expect(response.body).toMatchObject({ errorMetadata: "INVALID_VALUE", friendlyMessage: AuthMessages.INVALID_OLD_PASSWORD });
+      await me(session.body.result.accessToken).expect(200);
+    });
+
+    it("answers 400 VALIDATION_ERROR for a password outside the policy (too short, over 72 bytes)", async () => {
+      addUser();
+      const session = await login().expect(200);
+      for (const newPassword of ["Short#1a", `Aa1${"é".repeat(35)}`]) {
+        const response = await change(session.body.result.accessToken, { oldPassword: PASSWORD, newPassword, confirmNewPassword: newPassword }).expect(400);
+        expect(response.body.errorMetadata).toBe("VALIDATION_ERROR");
+      }
+    });
+  });
+
+  describe("PUT /auth/reset-password", () => {
+    it("revokes every session of the account and answers without session data", async () => {
+      addUser();
+      const session = await login().expect(200);
+      const token = "c".repeat(64);
+      fake.db.resets.push({ userId: "u-1", tokenHash: sha256(token), expiresAt: new Date(Date.now() + 3_600_000), usedAt: null });
+      const response = await http().put("/api/vetcare/auth/reset-password").send({ resetToken: token, newPassword: NEW_PASSWORD, confirmNewPassword: NEW_PASSWORD }).expect(200);
+      expect(response.body.result).toBeNull();
+      expect(cookieOf(response)).toBeUndefined();
+      expect(fake.db.sessions[0]).toMatchObject({ revokedReason: "PASSWORD_RESET" });
+      await me(session.body.result.accessToken).expect(401);
+      await http().put("/api/vetcare/auth/reset-password").send({ resetToken: token, newPassword: NEW_PASSWORD, confirmNewPassword: NEW_PASSWORD }).expect(400);
+    });
+  });
+
+  it("GET /auth/password-policy publishes the server policy", async () => {
+    const response = await http().get("/api/vetcare/auth/password-policy").expect(200);
+    expect(response.body.result).toEqual({ ...PASSWORD_POLICY });
+    expect(response.body.result).toEqual({ minLength: 12, maxLength: 72, maxBytes: 72, requireLowercase: true, requireUppercase: true, requireDigit: true, requireSymbol: false });
+  });
+});
