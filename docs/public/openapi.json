@@ -2551,6 +2551,23 @@
               }
             }
           },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Registration limit exceeded (per IP).",
             "headers": {
@@ -3340,8 +3357,25 @@
               }
             }
           },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
+                }
+              }
+            }
+          },
           "429": {
-            "description": "Sign-in limit exceeded (per IP and per IP + email).",
+            "description": "Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP (same answer for unknown emails).",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying.",
@@ -3358,7 +3392,7 @@
                 },
                 "example": {
                   "status": 429,
-                  "friendlyMessage": "Sign-in limit exceeded (per IP and per IP + email).",
+                  "friendlyMessage": "Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP (same answer for unknown emails).",
                   "success": false,
                   "result": null,
                   "errorMetadata": "TOO_MANY_REQUESTS"
@@ -3487,6 +3521,23 @@
               }
             }
           },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Refresh limit exceeded (per IP).",
             "headers": {
@@ -3589,6 +3640,23 @@
               }
             }
           },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
+                }
+              }
+            }
+          },
           "500": {
             "description": "An internal error occurred.",
             "content": {
@@ -3665,6 +3733,23 @@
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
                 }
               }
             }
@@ -3765,6 +3850,23 @@
               }
             }
           },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
+                }
+              }
+            }
+          },
           "500": {
             "description": "An internal error occurred.",
             "content": {
@@ -3824,6 +3926,23 @@
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
                   "result": {}
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
                 }
               }
             }
@@ -3955,6 +4074,23 @@
               }
             }
           },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Password change limit exceeded (per account).",
             "headers": {
@@ -4073,6 +4209,23 @@
               }
             }
           },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Per-IP password recovery request limit exceeded.",
             "headers": {
@@ -4182,6 +4335,23 @@
                   "success": false,
                   "result": null,
                   "errorMetadata": "INVALID_VALUE"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 415,
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "HTTP_ERROR"
                 }
               }
             }

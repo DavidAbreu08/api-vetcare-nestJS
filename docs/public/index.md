@@ -43,7 +43,7 @@ All under `/api/vetcare/auth`, with the usual envelope (types are in OpenAPI).
 
 | Route | Auth | Success | Errors |
 | --- | --- | --- | --- |
-| `POST /login` `{ email, password }` | public | 200 `AuthSessionDto` + `Set-Cookie: vc_rt` | 400 `VALIDATION_ERROR`; 401 `UNAUTHORIZED` with the same message ("Invalid email or password") for an unknown email, a wrong password and an inactive account; 429 |
+| `POST /login` `{ email, password }` | public | 200 `AuthSessionDto` + `Set-Cookie: vc_rt` | 400 `VALIDATION_ERROR`; 401 `UNAUTHORIZED` with the same message ("Invalid email or password") for an unknown email, a wrong password and an inactive account; 429 (also after too many failed sign-ins of the email, see [Rate limits](#rate-limits)) |
 | `POST /refresh` | cookie + CSRF header | 200 `AuthSessionDto` + new cookie | 401 (no cookie, unknown, expired, reused or revoked token, inactive account) and the cookie is cleared; 403 (CSRF); 429 |
 | `POST /logout` | cookie + CSRF header | 204, revokes the session and clears the cookie. Idempotent: also 204 without a cookie or with an invalid one | 403 (CSRF) |
 | `POST /logout-all` | Bearer | 204, revokes every session of the account and clears the cookie | 401 |
@@ -53,7 +53,9 @@ All under `/api/vetcare/auth`, with the usual envelope (types are in OpenAPI).
 | `POST /forgot-password` `{ email }` | public | 202, generic (does not reveal whether the account exists) | 400; 429 |
 | `PUT /reset-password` `{ resetToken, newPassword, confirmNewPassword }` | public | 200, `result: null`; single-use token; revokes every session of the account (sign in again) | 400 (invalid, expired or used token, policy, mismatch); 429 |
 
-`POST /api/vetcare/users` (public registration) answers 201 with the created account (`AccountResponseDto`, no sensitive fields), 400 `VALIDATION_ERROR`, 409 `ALREADY_EXISTS` (email or NIF in use) and 429 (per IP). It does not sign in: call `POST /login` next.
+`POST /api/vetcare/users` (public registration) answers 201 with the created account (`AccountResponseDto`, no sensitive fields), 400 `VALIDATION_ERROR`, 409 `ALREADY_EXISTS` (email or NIF in use) and 429 (per IP). It does not sign in: call `POST /login` next. The 409 reveals that the email (or NIF) is already registered; this is a deliberate choice, and registration is limited per IP (see [Rate limits](#rate-limits)) to slow down probing.
+
+**JSON only.** Every route under `/api/vetcare/auth` and `POST /api/vetcare/users` accept only `application/json` bodies (with or without `charset`). A request **with a body** of any other type (urlencoded, multipart, text, or no `Content-Type`) answers **415** with `errorMetadata: "HTTP_ERROR"` before validation, rate limits and the handler run. Requests **without a body** are accepted whatever their headers: send `POST /refresh`, `/logout` and `/logout-all` with no body (no `Content-Length` or `Content-Length: 0`) and no `Content-Type`.
 
 ```ts
 type AuthRoleCode = "ADMIN" | "EMPLOYEE" | "CLIENT";
@@ -105,7 +107,7 @@ These codes are fixed by the contract; they do not change if the role catalog is
 
 ### Password policy
 
-One policy for registration, password change, reset and first password, published by `GET /password-policy`: 12 to 72 characters, at most 72 bytes in UTF-8, at least one lowercase letter (Unicode `Ll`), one uppercase letter (Unicode `Lu`) and one digit `0-9`; a symbol is optional. bcrypt reads only the first 72 bytes, so longer passwords are rejected with 400 instead of being truncated (no pre-hash). New hashes use bcrypt cost 12; older accounts keep cost 10, and sign-in pads their comparison to the same work. Sign-in compares against a dummy hash when the email is unknown, so response time does not reveal whether an account exists. The login body is not checked against the policy (older passwords keep working); it is limited to 1024 characters.
+One policy for registration, password change, reset and first password, published by `GET /password-policy`: 12 to 72 characters, at most 72 bytes in UTF-8, at least one lowercase letter (Unicode `Ll`), one uppercase letter (Unicode `Lu`) and one digit `0-9`; a symbol is optional. bcrypt reads only the first 72 bytes, so longer passwords are rejected with 400 instead of being truncated (no pre-hash). New hashes use bcrypt cost 12. Older accounts with cost 10 are upgraded to cost 12 on their next successful sign-in (same password; no session is revoked and existing access tokens stay valid); until then, sign-in pads their comparison to the same work. Sign-in compares against a dummy hash when the email is unknown, so response time does not reveal whether an account exists. The login body is not checked against the policy (older passwords keep working); it is limited to 1024 characters.
 
 ### First password of accounts created by staff
 
@@ -117,13 +119,18 @@ Every 429 answers `TOO_MANY_REQUESTS` with the header `Retry-After` (seconds).
 
 | Route | Default limit | Variables |
 | --- | --- | --- |
-| `POST /login` | 10 per 15 min per IP + email; 100 per 15 min per IP | `AUTH_LOGIN_LIMIT_PER_IP_EMAIL`, `AUTH_LOGIN_LIMIT_PER_IP`, `AUTH_LOGIN_WINDOW_SECONDS` |
+| `POST /login` | 10 per 15 min per IP + email; 100 per 15 min per IP (every attempt counts) | `AUTH_LOGIN_LIMIT_PER_IP_EMAIL`, `AUTH_LOGIN_LIMIT_PER_IP`, `AUTH_LOGIN_WINDOW_SECONDS` |
+| `POST /login`, per account | 20 **failed** sign-ins per hour per email, from any IP | `AUTH_LOGIN_FAILURES_PER_EMAIL`, `AUTH_LOGIN_FAILURE_WINDOW_SECONDS` |
 | `POST /refresh` | 60 per minute per IP | `AUTH_REFRESH_LIMIT_PER_IP`, `AUTH_REFRESH_WINDOW_SECONDS` |
 | `POST /api/vetcare/users` | 10 per hour per IP | `AUTH_REGISTER_LIMIT_PER_IP`, `AUTH_REGISTER_WINDOW_SECONDS` |
 | `POST /change-password` | 10 per 15 min per account | `AUTH_CHANGE_PASSWORD_LIMIT_PER_USER`, `AUTH_CHANGE_PASSWORD_WINDOW_SECONDS` |
 | `POST /forgot-password`, `PUT /reset-password` | 5 and 10 per 15 min per IP | fixed |
 
-Counters live in the memory of each API process. Behind a proxy the API must be started with `TRUST_PROXY`, otherwise every client shares the proxy IP.
+Per-account slowdown: once an email reaches the failure limit, every sign-in of that email (case and surrounding spaces ignored) answers 429 with `Retry-After`, **even with the right password and from any IP**, until the window that started at its first failure ends. It is not a lock: nothing is changed in the account, and the window always ends. A successful sign-in does not reset the counter. Unknown emails are counted the same way, so the 429 is identical for existing and unknown emails. Clients should show the `Retry-After` countdown and may suggest password recovery.
+
+Counters live in the memory of each API process (as does the refresh grace window).
+
+**Client IP and `TRUST_PROXY`.** The per-IP limits use the client IP. `TRUST_PROXY` is the number of proxies (reverse proxy, load balancer) in front of the API, a non-negative integer; the default `0` uses the socket address. With `N`, the client IP is the `N`-th address from the right of `X-Forwarded-For`. Any other value (`true`, `false`, IP lists) stops the API at startup. Behind a proxy it must be set (usually `1`), otherwise every client shares the proxy IP and the per-IP limits apply to everyone together.
 
 ### Errors
 
@@ -157,7 +164,7 @@ HEAD, 204, 304 and file responses have no envelope. Validation messages are join
 
 | errorMetadata | HTTP |
 | --- | --- |
-| `INVALID_VALUE`, `VALIDATION_ERROR`, `HTTP_ERROR` | 400 |
+| `INVALID_VALUE`, `VALIDATION_ERROR`, `HTTP_ERROR` | 400 (`HTTP_ERROR` is also used by the 415 of non-JSON bodies on the authentication and registration routes) |
 | `UNAUTHORIZED` | 401 |
 | `FORBIDDEN` | 403 |
 | `NOT_FOUND` | 404 |
@@ -203,6 +210,9 @@ Incompatible changes for consumers:
   - New password policy (12-72 characters, at most 72 UTF-8 bytes, lowercase, uppercase and digit; symbol no longer required) for registration, change and reset.
   - CORS now uses `CORS_ORIGINS` with credentials; cookie routes require `X-Requested-With: XMLHttpRequest`.
   - Welcome links of accounts created by staff last 72 hours instead of 1 hour.
+  - Authentication routes (`/api/vetcare/auth/*`) and `POST /api/vetcare/users` answer 415 `HTTP_ERROR` to a body that is not `application/json` (form posts are no longer accepted). Requests without a body are unaffected.
+  - Sign-in answers 429 with `Retry-After` after too many failed sign-ins of the same email from any IP (default 20 per hour), even with the right password, until the window ends.
+  - Deployment: `TRUST_PROXY` accepts only a number of proxies (default 0); `true`, `false` and IP lists now stop the API at startup.
 
 - `GET /api/vetcare/users/check-email` was removed (commit `8bfcc2b`); registration (`POST /api/vetcare/users`) still answers 409 `ALREADY_EXISTS` for a duplicate email or NIF.
 - Deprecated route aliases, the old `/api` prefix and duplicate PUT partial-update handlers are not registered.
