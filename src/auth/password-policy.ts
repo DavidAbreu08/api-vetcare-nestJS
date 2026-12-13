@@ -1,4 +1,4 @@
-import { compare, hash } from "bcrypt";
+import { compare, getRounds, hash } from "bcrypt";
 import { registerDecorator, ValidationOptions } from "class-validator";
 
 /**
@@ -61,7 +61,37 @@ export function hashPassword(password: string): Promise<string> {
   return hash(password, BCRYPT_COST);
 }
 
-let dummyHash: Promise<string> | undefined;
+const dummyHashes = new Map<number, Promise<string>>();
+
+function dummyHash(cost: number): Promise<string> {
+  const cached = dummyHashes.get(cost);
+  if (cached) return cached;
+  const created = hash("vetcare-dummy-password-for-timing", cost);
+  dummyHashes.set(cost, created);
+  return created;
+}
+
+/**
+ * Hashes stored before auth v2 use bcrypt cost 10, about four times faster than the cost-12 dummy of an unknown email.
+ * Their comparison is padded with dummy comparisons until the bcrypt work (2^cost each) adds up to 2^BCRYPT_COST, so
+ * the response time does not separate those accounts from unknown emails.
+ */
+async function padToCost(rounds: number): Promise<void> {
+  let missing = 2 ** BCRYPT_COST - 2 ** rounds;
+  for (let cost = BCRYPT_COST - 1; cost >= 4 && missing > 0; cost--) {
+    if (missing < 2 ** cost) continue;
+    await compare("", await dummyHash(cost));
+    missing -= 2 ** cost;
+  }
+}
+
+function roundsOf(passwordHash: string): number {
+  try {
+    return getRounds(passwordHash);
+  } catch {
+    return BCRYPT_COST;
+  }
+}
 
 /**
  * Constant-time bcrypt comparison. Without a stored hash (unknown email) a dummy hash of the same cost is compared,
@@ -70,9 +100,11 @@ let dummyHash: Promise<string> | undefined;
 export async function verifyPassword(password: unknown, passwordHash: string | null | undefined): Promise<boolean> {
   const candidate = typeof password === "string" ? password : "";
   if (!passwordHash) {
-    dummyHash ??= hash("vetcare-dummy-password-for-timing", BCRYPT_COST);
-    await compare(candidate, await dummyHash);
+    await compare(candidate, await dummyHash(BCRYPT_COST));
     return false;
   }
-  return compare(candidate, passwordHash);
+  const matches = await compare(candidate, passwordHash);
+  const rounds = roundsOf(passwordHash);
+  if (rounds < BCRYPT_COST) await padToCost(rounds);
+  return matches;
 }

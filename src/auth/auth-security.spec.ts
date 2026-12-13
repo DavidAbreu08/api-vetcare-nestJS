@@ -8,6 +8,7 @@ import { authConfig } from "./auth.config";
 import { hitRateLimits, resetAuthRateLimits, AuthRateLimitGuard } from "./guards/auth-rate-limit.guard";
 import { meetsPasswordPolicy, verifyPassword, hashPassword, BCRYPT_COST } from "./password-policy";
 import { readRefreshCookie } from "./refresh-cookie";
+import * as bcrypt from "bcrypt";
 
 describe("Password policy", () => {
   it("accepts 12-72 characters with lowercase, uppercase and digit; the symbol is optional", () => {
@@ -40,6 +41,24 @@ describe("Password policy", () => {
     await expect(verifyPassword("Abcdefghijk1", stored)).resolves.toBe(true);
     await expect(verifyPassword("Abcdefghijk1", null)).resolves.toBe(false);
   }, 20_000);
+
+  it("pads the bcrypt work of older lower-cost hashes to cost 12, so they do not answer faster than unknown emails", async () => {
+    const legacy = bcrypt.hashSync("Abcdefghijk1", 10);
+    const compare = jest.spyOn(bcrypt, "compare");
+    try {
+      for (const candidate of ["Abcdefghijk1", "Wrong#Horse1"]) {
+        compare.mockClear();
+        await expect(verifyPassword(candidate, legacy)).resolves.toBe(candidate === "Abcdefghijk1");
+        const work = compare.mock.calls.reduce((sum, [, hashed]) => sum + 2 ** bcrypt.getRounds(hashed as string), 0);
+        expect(work).toBe(2 ** BCRYPT_COST);
+      }
+      compare.mockClear();
+      await verifyPassword("Abcdefghijk1", await hashPassword("Abcdefghijk1"));
+      expect(compare).toHaveBeenCalledTimes(1);
+    } finally {
+      compare.mockRestore();
+    }
+  }, 30_000);
 });
 
 describe("CORS origins", () => {
