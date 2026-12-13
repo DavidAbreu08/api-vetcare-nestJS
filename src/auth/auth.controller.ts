@@ -21,6 +21,7 @@ import { PASSWORD_POLICY } from "./password-policy";
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from "./refresh-cookie";
 import { CsrfGuard, CSRF_HEADER, CSRF_HEADER_VALUE } from "./guards/csrf.guard";
 import { AuthRateLimit, AuthRateLimitGuard } from "./guards/auth-rate-limit.guard";
+import { JsonBodyOnly } from "src/app/core/guards/json-body/json-body.guard";
 import {
   ApiCsrfForbidden, ApiTooManyRequestsWithRetryAfter, CLEAR_REFRESH_COOKIE_HEADER, REFRESH_COOKIE_SECURITY, SET_REFRESH_COOKIE_HEADER,
 } from "./auth-openapi";
@@ -44,6 +45,8 @@ function respond(res: Response, session: IssuedSession): AuthSessionDto {
 
 @Controller("auth")
 @ApiTags("Authentication")
+// Only JSON bodies (415 otherwise); refresh, logout and logout-all are sent without a body and stay accepted.
+@JsonBodyOnly()
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 

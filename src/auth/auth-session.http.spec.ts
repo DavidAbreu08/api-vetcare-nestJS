@@ -24,6 +24,7 @@ import { ResetTokenEntityRepository } from "./repository/reset-token.repository"
 import { JwtStrategy } from "./strategies/jwt.strategy";
 import { PASSWORD_POLICY } from "./password-policy";
 import { authConfig } from "./auth.config";
+import { UNSUPPORTED_MEDIA_TYPE_MESSAGE } from "src/app/core/guards/json-body/json-body.guard";
 
 type UserRow = { id: string; email: string; name: string; isActive: boolean; deletedAt: Date | null; passwordHash: string; passwordChangedAt: Date | null; profilePictureUrl: string | null };
 type SessionRow = {
@@ -391,6 +392,47 @@ describe("Auth v2 sessions over HTTP (in-memory database)", () => {
       await refresh().expect(401);
       const limited = await refresh().expect(429);
       expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+    });
+  });
+
+  describe("JSON-only bodies (R-34)", () => {
+    const unsupported = { status: 415, success: false, friendlyMessage: UNSUPPORTED_MEDIA_TYPE_MESSAGE, result: null, errorMetadata: "HTTP_ERROR" };
+
+    it("answers 415 HTTP_ERROR to a sign-in sent as urlencoded, multipart, text or without Content-Type, before the rate limit", async () => {
+      process.env.AUTH_LOGIN_LIMIT_PER_IP = "1";
+      addUser();
+      const urlencoded = await http().post("/api/vetcare/auth/login").type("form").send({ email: "ana@x.pt", password: PASSWORD }).expect(415);
+      expect(urlencoded.body).toEqual(unsupported);
+      const multipart = await http().post("/api/vetcare/auth/login").field("email", "ana@x.pt").field("password", PASSWORD).expect(415);
+      expect(multipart.body).toEqual(unsupported);
+      await http().post("/api/vetcare/auth/login").set("Content-Type", "text/plain").send(JSON.stringify({ email: "ana@x.pt", password: PASSWORD })).expect(415);
+      const untyped = http().post("/api/vetcare/auth/login");
+      untyped.unset("Content-Type");
+      await untyped.send(Buffer.from(JSON.stringify({ email: "ana@x.pt", password: PASSWORD }))).expect(415);
+      expect(fake.db.sessions).toHaveLength(0);
+      // JSON, with or without charset, is handled normally (and the 415s did not use the per-IP limit).
+      await http().post("/api/vetcare/auth/login").set("Content-Type", "application/json; charset=utf-8")
+        .send(JSON.stringify({ email: "ana@x.pt", password: PASSWORD })).expect(200);
+    });
+
+    it("applies to the other auth routes with a body", async () => {
+      await http().post("/api/vetcare/auth/forgot-password").type("form").send({ email: "ana@x.pt" }).expect(415);
+      await http().put("/api/vetcare/auth/reset-password").type("form").send({ resetToken: "x", newPassword: PASSWORD, confirmNewPassword: PASSWORD }).expect(415);
+      await http().post("/api/vetcare/auth/refresh").set(XHR).type("form").send({ a: "1" }).expect(415);
+    });
+
+    it("accepts refresh, logout and logout-all without a body or Content-Type, as the frontend sends them", async () => {
+      addUser();
+      const session = await login().expect(200);
+      const noBody = (path: string) => http().post(`/api/vetcare/auth/${path}`).set(XHR);
+      const refreshed = await noBody("refresh").set("Cookie", `vc_rt=${tokenOf(session)}`).expect(200);
+      expect(refreshed.request.getHeader("Content-Type")).toBeUndefined();
+      const again = await noBody("refresh").set("Content-Length", "0").set("Cookie", `vc_rt=${tokenOf(refreshed)}`).expect(200);
+      await noBody("logout").set("Cookie", `vc_rt=${tokenOf(again)}`).expect(204);
+      const other = await login().expect(200);
+      await http().post("/api/vetcare/auth/logout-all").set("Authorization", `Bearer ${other.body.result.accessToken}`).expect(204);
+      // An empty body with a non-JSON Content-Type has no body to reject either.
+      await noBody("logout").set("Content-Type", "text/plain").set("Content-Length", "0").expect(204);
     });
   });
 

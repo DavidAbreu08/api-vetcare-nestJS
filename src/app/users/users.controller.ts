@@ -31,6 +31,7 @@ import { UsersMessages } from "./users.messages";
 import { AccountResponseDto } from "./dto/account-response.dto";
 import { AuthRateLimit, AuthRateLimitGuard } from "src/auth/guards/auth-rate-limit.guard";
 import { ApiTooManyRequestsWithRetryAfter } from "src/auth/auth-openapi";
+import { JsonBodyOnly } from "../core/guards/json-body/json-body.guard";
 
 /** Account data only; employee profiles live in /api/vetcare/employees. */
 @Controller("users")
@@ -58,6 +59,7 @@ export class UsersController {
 
   @Post()
   @UseGuards(AuthRateLimitGuard)
+  @JsonBodyOnly()
   @AuthRateLimit("register")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Register a client account", description: "Public self-registration (role CLIENT). Does not sign in: call POST /api/vetcare/auth/login next." })
