@@ -425,6 +425,13 @@ describe("Auth v2 sessions over HTTP (in-memory database)", () => {
     });
   });
 
+  it("POST /auth/forgot-password answers 429 with Retry-After once the per-IP limit is exceeded (R-24)", async () => {
+    for (let i = 0; i < 5; i++) await http().post("/api/vetcare/auth/forgot-password").send({ email: `n${i}@x.pt` }).expect(202);
+    const limited = await http().post("/api/vetcare/auth/forgot-password").send({ email: "n@x.pt" }).expect(429);
+    expect(limited.body).toMatchObject({ status: 429, errorMetadata: "TOO_MANY_REQUESTS", result: null });
+    expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+  });
+
   it("GET /auth/password-policy publishes the server policy", async () => {
     const response = await http().get("/api/vetcare/auth/password-policy").expect(200);
     expect(response.body.result).toEqual({ ...PASSWORD_POLICY });
