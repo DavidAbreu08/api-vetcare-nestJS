@@ -194,6 +194,17 @@ describe("API routing and published OpenAPI contract", () => {
     expect(document.components.schemas.RemoveAnimalOwnerResponseDto.properties.movedReservationIds).toMatchObject({ type: "array", items: { type: "string" } });
     expect(document.components.schemas.RemoveAnimalOwnerResponseDto.required).toEqual(["movedReservationIds"]);
     expect(document.paths["/api/vetcare/auth/forgot-password"].post.responses["202"]).toBeDefined();
+    // R-34: 415 HTTP_ERROR (typed error envelope) on every auth route and on public registration, not elsewhere.
+    for (const [path, method] of [
+      ["/api/vetcare/auth/login", "post"], ["/api/vetcare/auth/refresh", "post"], ["/api/vetcare/auth/logout", "post"],
+      ["/api/vetcare/auth/logout-all", "post"], ["/api/vetcare/auth/change-password", "post"], ["/api/vetcare/auth/forgot-password", "post"],
+      ["/api/vetcare/auth/reset-password", "put"], ["/api/vetcare/users", "post"],
+    ]) {
+      const unsupported = document.paths[path][method].responses["415"];
+      expect(unsupported.content["application/json"].schema).toEqual({ $ref: "#/components/schemas/HttpErrorResponse" });
+      expect(unsupported.content["application/json"].example).toMatchObject({ status: 415, errorMetadata: "HTTP_ERROR", result: null });
+    }
+    expect(document.paths["/api/vetcare/users/clients"].post.responses["415"]).toBeUndefined();
     expect(document.paths["/api/vetcare/users/{id}"].delete.responses["204"].content).toBeUndefined();
     // Reservation authorship: response fields and the createdBy filter.
     const reservationSchema = document.components.schemas.ReservationResponseDto;
