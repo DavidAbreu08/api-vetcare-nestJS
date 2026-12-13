@@ -16,7 +16,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   /** sid must name an active session; iat is forwarded so tokens issued before the last password change are rejected. */
-  async validate(payload: any) {
+  async validate(payload: { sub?: unknown; iat?: unknown; sid?: unknown } | null) {
     return this.authService.validateJwtUser(payload?.sub, payload?.iat, payload?.sid);
   }
 }

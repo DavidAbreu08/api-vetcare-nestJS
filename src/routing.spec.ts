@@ -22,6 +22,9 @@ import { SpeciesController } from "./app/species/species.controller";
 import { SystemSettingsController } from "./app/system-settings/system-settings.controller";
 import { UsersController } from "./app/users/users.controller";
 import { AuthController } from "./auth/auth.controller";
+import { AuthService } from "./auth/auth.service";
+import { AuthRateLimitGuard } from "./auth/guards/auth-rate-limit.guard";
+import { CsrfGuard } from "./auth/guards/csrf.guard";
 import { RolesGuard } from "./app/core/guards/roles/roles.guard";
 import { HttpResponseModule } from "./app/core/http-response.module";
 import { setupSwagger } from "./swagger";
@@ -50,7 +53,7 @@ describe("API routing and published OpenAPI contract", () => {
       });
     const allow = { canActivate(context: ExecutionContext) { context.switchToHttp().getRequest().user = actor; return true; } };
     const builder = Test.createTestingModule({ imports: [HttpResponseModule], controllers, providers });
-    for (const guard of [AuthGuard("jwt"), AuthGuard("local"), RolesGuard, ThrottlerGuard]) builder.overrideGuard(guard).useValue(allow);
+    for (const guard of [AuthGuard("jwt"), RolesGuard, ThrottlerGuard, AuthRateLimitGuard, CsrfGuard]) builder.overrideGuard(guard).useValue(allow);
     const module = await builder.compile();
     app = module.createNestApplication();
     configureApiRouting(app);
@@ -132,7 +135,8 @@ describe("API routing and published OpenAPI contract", () => {
   });
 
   it("uses explicit action statuses and retains the common response envelope", async () => {
-    const login = await request(app.getHttpServer()).post("/api/vetcare/auth/login").send({}).expect(200);
+    services.get(AuthService)!.login = jest.fn(async () => ({ body: { accessToken: "a", tokenType: "Bearer", expiresIn: 900, user: null }, refreshToken: "r", refreshExpiresAt: new Date(Date.now() + 60_000) }));
+    const login = await request(app.getHttpServer()).post("/api/vetcare/auth/login").send({ email: "a@b.pt", password: "x" }).expect(200);
     expect(login.body.status).toBe(200);
     const forgot = await request(app.getHttpServer()).post("/api/vetcare/auth/forgot-password").send({ email: "client@example.com" }).expect(202);
     expect(forgot.body.status).toBe(202);
@@ -179,7 +183,8 @@ describe("API routing and published OpenAPI contract", () => {
     expect(document.paths["/api/vetcare/users/create-clients"]).toBeUndefined();
     expect(document.paths["/api/vetcare/animal/{id}"].put).toBeUndefined();
     expect(document.paths["/api/vetcare/users/clients"].post.deprecated).not.toBe(true);
-    expect(document.paths["/api/vetcare/auth/login"].post.requestBody.content["application/json"].schema.required).toEqual(["email", "password"]);
+    expect(document.paths["/api/vetcare/auth/login"].post.requestBody.content["application/json"].schema.$ref).toBe("#/components/schemas/LoginDto");
+    expect(document.components.schemas.LoginDto.required).toEqual(["email", "password"]);
     expect(document.paths["/api/vetcare/animal/{id}/owners/{userId}"].delete.requestBody.required).toBe(false);
     expect(document.paths["/api/vetcare/animal/{id}/owners/{userId}"].delete.requestBody.content["application/json"].schema).toBeDefined();
     // Owner removal response: movedReservationIds (uuid strings, empty when none) under the common envelope.

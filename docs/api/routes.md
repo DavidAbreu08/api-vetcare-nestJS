@@ -4,7 +4,7 @@ descricao: Internal inventory of registered routes with source links, access rul
 cobre: [src/**/*.controller.ts, src/api-routing.ts]
 visibilidade: interna
 estado: verificado
-verificado_em: 71269f9
+verificado_em: ba326fd
 ---
 
 # API routes
@@ -12,13 +12,14 @@ verificado_em: 71269f9
 
 > Endpoint details (parameters, responses, errors) belong to the OpenAPI contract: [../public/openapi.json](../public/openapi.json), regenerated with `npm run docs:openapi` (also served at `/docs-json`). This inventory duplicates its path list and is kept as an internal source map (route -> controller line).
 
-Inventory of the current HTTP controllers (98 operations). Paths below are the real registered routes; Swagger must describe these paths rather than infer singular/plural names.
+Inventory of the current HTTP controllers (102 operations). Paths below are the real registered routes; Swagger must describe these paths rather than infer singular/plural names.
 
 All operations use the global `/api/vetcare` prefix from `src/api-routing.ts`. Controllers declare only their resource path. Swagger UI and its JSON document remain at `/docs` and `/docs-json`.
 
 ## Access and validation
 
-- Public: POST /api/vetcare/auth/login (local credentials guard), POST /api/vetcare/auth/forgot-password and PUT /api/vetcare/auth/reset-password (rate limited), POST /api/vetcare/users, GET /api/vetcare/clinic/hours.
+- Public: POST /api/vetcare/auth/login (AuthRateLimitGuard), GET /api/vetcare/auth/password-policy, POST /api/vetcare/auth/forgot-password and PUT /api/vetcare/auth/reset-password (ThrottlerGuard), POST /api/vetcare/users (AuthRateLimitGuard), GET /api/vetcare/clinic/hours.
+- Refresh cookie (`vc_rt`) + CsrfGuard: POST /api/vetcare/auth/refresh (also AuthRateLimitGuard) and POST /api/vetcare/auth/logout. Session model: [../public/index.md](../public/index.md#authentication-and-sessions).
 - Other operations require JWT. Role restrictions come from @Roles; ownership, employee responsibility, clinical permissions and tutorship are additionally checked by domain services.
 - All identifier path parameters use ParseUUIDPipe. GET /api/vetcare/employees/available/:date validates YYYY-MM-DD through dateKey in the business service.
 - DELETE routes returning 204 have no response body. Animal deletion (no `@HttpCode`, Nest default), measurement deletion and tutorship removal return 200 with the envelope.
@@ -44,11 +45,15 @@ All operations use the global `/api/vetcare` prefix from `src/api-routing.ts`. C
 | DELETE | `/api/vetcare/animal-measurements/:id` | [src/app/animal-measurements/measurement.controller.ts:44](../../src/app/animal-measurements/measurement.controller.ts#L44) |
 | GET | `/api/vetcare/animal-measurements/:id` | [src/app/animal-measurements/measurement.controller.ts:27](../../src/app/animal-measurements/measurement.controller.ts#L27) |
 | PATCH | `/api/vetcare/animal-measurements/:id` | [src/app/animal-measurements/measurement.controller.ts:38](../../src/app/animal-measurements/measurement.controller.ts#L38) |
-| POST | `/api/vetcare/auth/change-password` | [src/auth/auth.controller.ts:63](../../src/auth/auth.controller.ts#L63) |
-| POST | `/api/vetcare/auth/forgot-password` | [src/auth/auth.controller.ts:84](../../src/auth/auth.controller.ts#L84) |
-| POST | `/api/vetcare/auth/login` | [src/auth/auth.controller.ts:33](../../src/auth/auth.controller.ts#L33) |
-| GET | `/api/vetcare/auth/me` | [src/auth/auth.controller.ts:55](../../src/auth/auth.controller.ts#L55) |
-| PUT | `/api/vetcare/auth/reset-password` | [src/auth/auth.controller.ts:97](../../src/auth/auth.controller.ts#L97) |
+| POST | `/api/vetcare/auth/change-password` | [src/auth/auth.controller.ts:131](../../src/auth/auth.controller.ts#L131) |
+| POST | `/api/vetcare/auth/forgot-password` | [src/auth/auth.controller.ts:151](../../src/auth/auth.controller.ts#L151) |
+| POST | `/api/vetcare/auth/login` | [src/auth/auth.controller.ts:52](../../src/auth/auth.controller.ts#L52) |
+| POST | `/api/vetcare/auth/logout` | [src/auth/auth.controller.ts:86](../../src/auth/auth.controller.ts#L86) |
+| POST | `/api/vetcare/auth/logout-all` | [src/auth/auth.controller.ts:99](../../src/auth/auth.controller.ts#L99) |
+| GET | `/api/vetcare/auth/me` | [src/auth/auth.controller.ts:111](../../src/auth/auth.controller.ts#L111) |
+| GET | `/api/vetcare/auth/password-policy` | [src/auth/auth.controller.ts:121](../../src/auth/auth.controller.ts#L121) |
+| POST | `/api/vetcare/auth/refresh` | [src/auth/auth.controller.ts:66](../../src/auth/auth.controller.ts#L66) |
+| PUT | `/api/vetcare/auth/reset-password` | [src/auth/auth.controller.ts:164](../../src/auth/auth.controller.ts#L164) |
 | GET | `/api/vetcare/availability` | [src/app/availability/availability.controller.ts:16](../../src/app/availability/availability.controller.ts#L16) |
 | GET | `/api/vetcare/blocked-times` | [src/app/blocked-times/blocked-time.controller.ts:24](../../src/app/blocked-times/blocked-time.controller.ts#L24) |
 | POST | `/api/vetcare/blocked-times` | [src/app/blocked-times/blocked-time.controller.ts:37](../../src/app/blocked-times/blocked-time.controller.ts#L37) |
@@ -116,15 +121,15 @@ All operations use the global `/api/vetcare` prefix from `src/api-routing.ts`. C
 | GET | `/api/vetcare/system-settings` | [src/app/system-settings/system-settings.controller.ts:19](../../src/app/system-settings/system-settings.controller.ts#L19) |
 | GET | `/api/vetcare/system-settings/:id` | [src/app/system-settings/system-settings.controller.ts:23](../../src/app/system-settings/system-settings.controller.ts#L23) |
 | PATCH | `/api/vetcare/system-settings/:id` | [src/app/system-settings/system-settings.controller.ts:28](../../src/app/system-settings/system-settings.controller.ts#L28) |
-| GET | `/api/vetcare/users` | [src/app/users/users.controller.ts:38](../../src/app/users/users.controller.ts#L38) |
-| POST | `/api/vetcare/users` | [src/app/users/users.controller.ts:56](../../src/app/users/users.controller.ts#L56) |
-| DELETE | `/api/vetcare/users/:id` | [src/app/users/users.controller.ts:121](../../src/app/users/users.controller.ts#L121) |
-| GET | `/api/vetcare/users/:id` | [src/app/users/users.controller.ts:94](../../src/app/users/users.controller.ts#L94) |
-| PATCH | `/api/vetcare/users/:id` | [src/app/users/users.controller.ts:104](../../src/app/users/users.controller.ts#L104) |
-| GET | `/api/vetcare/users/:id/roles` | [src/app/users/users.controller.ts:73](../../src/app/users/users.controller.ts#L73) |
-| PUT | `/api/vetcare/users/:id/roles` | [src/app/users/users.controller.ts:85](../../src/app/users/users.controller.ts#L85) |
-| GET | `/api/vetcare/users/clients` | [src/app/users/users.controller.ts:47](../../src/app/users/users.controller.ts#L47) |
-| POST | `/api/vetcare/users/clients` | [src/app/users/users.controller.ts:64](../../src/app/users/users.controller.ts#L64) |
+| GET | `/api/vetcare/users` | [src/app/users/users.controller.ts:41](../../src/app/users/users.controller.ts#L41) |
+| POST | `/api/vetcare/users` | [src/app/users/users.controller.ts:59](../../src/app/users/users.controller.ts#L59) |
+| DELETE | `/api/vetcare/users/:id` | [src/app/users/users.controller.ts:131](../../src/app/users/users.controller.ts#L131) |
+| GET | `/api/vetcare/users/:id` | [src/app/users/users.controller.ts:104](../../src/app/users/users.controller.ts#L104) |
+| PATCH | `/api/vetcare/users/:id` | [src/app/users/users.controller.ts:114](../../src/app/users/users.controller.ts#L114) |
+| GET | `/api/vetcare/users/:id/roles` | [src/app/users/users.controller.ts:83](../../src/app/users/users.controller.ts#L83) |
+| PUT | `/api/vetcare/users/:id/roles` | [src/app/users/users.controller.ts:95](../../src/app/users/users.controller.ts#L95) |
+| GET | `/api/vetcare/users/clients` | [src/app/users/users.controller.ts:50](../../src/app/users/users.controller.ts#L50) |
+| POST | `/api/vetcare/users/clients` | [src/app/users/users.controller.ts:74](../../src/app/users/users.controller.ts#L74) |
 
 ## Route conventions
 
@@ -151,6 +156,9 @@ All operations use the global `/api/vetcare` prefix from `src/api-routing.ts`. C
 | Operation | HTTP status |
 | --- | --- |
 | POST /api/vetcare/auth/login | 200 |
+| POST /api/vetcare/auth/refresh | 200 |
+| POST /api/vetcare/auth/logout | 204 |
+| POST /api/vetcare/auth/logout-all | 204 |
 | POST /api/vetcare/auth/change-password | 200 |
 | POST /api/vetcare/auth/forgot-password | 202 |
 | PUT /api/vetcare/auth/reset-password | 200 |

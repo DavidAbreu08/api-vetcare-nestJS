@@ -258,7 +258,7 @@ describe("Password recovery", () => {
       await expect(auth.resetPassword(TOKEN, PASSWORD, PASSWORD)).resolves.toBeNull();
       expect(fake.db.tokens.every(t => t.usedAt instanceof Date)).toBe(true);
       const stored = fake.db.users.find(u => u.id === user.id)!;
-      expect(require("bcrypt").compareSync(PASSWORD, stored.passwordHash)).toBe(true);
+      expect(compareSync(PASSWORD, stored.passwordHash)).toBe(true);
       expect(stored.passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(before);
       // Users-first: token read without locks, account row locked, then token consumed and password set.
       expect(fake.db.statements).toEqual(["lookup", "lock", "consume", "user", "invalidate", "revoke-sessions"]);

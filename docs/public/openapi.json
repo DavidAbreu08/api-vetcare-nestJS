@@ -2475,6 +2475,7 @@
         ]
       },
       "post": {
+        "description": "Public self-registration (role CLIENT). Does not sign in: call POST /api/vetcare/auth/login next.",
         "operationId": "UsersController_store",
         "parameters": [],
         "requestBody": {
@@ -2489,17 +2490,89 @@
         },
         "responses": {
           "201": {
-            "description": "",
+            "description": "Account created.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/AccountResponseDto"
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 201,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
                   "result": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: invalid fields or password policy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "VALIDATION_ERROR: invalid fields or password policy.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INVALID_VALUE"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_EXISTS: the email or NIF is already in use.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 409,
+                  "friendlyMessage": "ALREADY_EXISTS: the email or NIF is already in use.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "CONFLICT"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Registration limit exceeded (per IP).",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 429,
+                  "friendlyMessage": "Registration limit exceeded (per IP).",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "TOO_MANY_REQUESTS"
                 }
               }
             }
@@ -2522,7 +2595,7 @@
             }
           }
         },
-        "summary": "Create user",
+        "summary": "Register a client account",
         "tags": [
           "Users"
         ]
@@ -3183,6 +3256,7 @@
     },
     "/api/vetcare/auth/login": {
       "post": {
+        "description": "Public. Returns the access token in the body and sets the refresh cookie. The 401 message is the same for an unknown email, a wrong password and an inactive account.",
         "operationId": "AuthController_login",
         "parameters": [],
         "requestBody": {
@@ -3190,29 +3264,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": [
-                  "email",
-                  "password"
-                ],
-                "properties": {
-                  "email": {
-                    "type": "string",
-                    "format": "email"
-                  },
-                  "password": {
-                    "type": "string",
-                    "format": "password",
-                    "writeOnly": true
-                  }
-                }
+                "$ref": "#/components/schemas/LoginDto"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Signed in successfully.",
+            "description": "Signed in.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "vc_rt=<opaque refresh token>; HttpOnly; Secure; SameSite=Strict; Path=/api/vetcare/auth; Max-Age=<seconds until the session expires>",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -3224,16 +3291,7 @@
                       "type": "object",
                       "properties": {
                         "result": {
-                          "type": "object",
-                          "required": [
-                            "token"
-                          ],
-                          "properties": {
-                            "token": {
-                              "type": "string",
-                              "description": "JWT access token."
-                            }
-                          }
+                          "$ref": "#/components/schemas/AuthSessionDto"
                         }
                       }
                     }
@@ -3248,8 +3306,25 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_ERROR: email and password are required strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "VALIDATION_ERROR: email and password are required strings.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INVALID_VALUE"
+                }
+              }
+            }
+          },
           "401": {
-            "description": "Invalid credentials.",
+            "description": "Invalid email or password",
             "content": {
               "application/json": {
                 "schema": {
@@ -3257,10 +3332,36 @@
                 },
                 "example": {
                   "status": 401,
-                  "friendlyMessage": "Invalid credentials.",
+                  "friendlyMessage": "Invalid email or password",
                   "success": false,
                   "result": null,
                   "errorMetadata": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sign-in limit exceeded (per IP and per IP + email).",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 429,
+                  "friendlyMessage": "Sign-in limit exceeded (per IP and per IP + email).",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "TOO_MANY_REQUESTS"
                 }
               }
             }
@@ -3289,17 +3390,51 @@
         ]
       }
     },
-    "/api/vetcare/auth/me": {
-      "get": {
-        "operationId": "AuthController_getProfile",
-        "parameters": [],
+    "/api/vetcare/auth/refresh": {
+      "post": {
+        "description": "Authenticated by the refresh cookie. Rotates the refresh token (new cookie) and returns a new access token. A rotated token presented again within the grace window returns the same successor; otherwise reuse revokes the whole session.",
+        "operationId": "AuthController_refresh",
+        "parameters": [
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "description": "Must be XMLHttpRequest (CSRF protection).",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "XMLHttpRequest"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Session refreshed.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "vc_rt=<opaque refresh token>; HttpOnly; Secure; SameSite=Strict; Path=/api/vetcare/auth; Max-Age=<seconds until the session expires>",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/AuthSessionDto"
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
@@ -3311,7 +3446,15 @@
             }
           },
           "401": {
-            "description": "Authentication required or invalid session.",
+            "description": "Session is invalid or has expired (no cookie, unknown, expired, reused or revoked token, inactive account). Clears the cookie.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Clears the refresh cookie: vc_rt=; Path=/api/vetcare/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT (same attributes).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -3319,7 +3462,189 @@
                 },
                 "example": {
                   "status": 401,
-                  "friendlyMessage": "Authentication required or invalid session.",
+                  "friendlyMessage": "Session is invalid or has expired (no cookie, unknown, expired, reused or revoked token, inactive account). Clears the cookie.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "X-Requested-With: XMLHttpRequest header missing, or Origin not in CORS_ORIGINS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 403,
+                  "friendlyMessage": "X-Requested-With: XMLHttpRequest header missing, or Origin not in CORS_ORIGINS.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Refresh limit exceeded (per IP).",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 429,
+                  "friendlyMessage": "Refresh limit exceeded (per IP).",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "TOO_MANY_REQUESTS"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An internal error occurred.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 500,
+                  "friendlyMessage": "An internal error occurred.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "refreshCookie": []
+          }
+        ],
+        "summary": "Refresh the session",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/vetcare/auth/logout": {
+      "post": {
+        "description": "Revokes the session of the refresh cookie and clears it. Idempotent: 204 also without a cookie or with an invalid one.",
+        "operationId": "AuthController_logout",
+        "parameters": [
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "description": "Must be XMLHttpRequest (CSRF protection).",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "XMLHttpRequest"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Signed out.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Clears the refresh cookie: vc_rt=; Path=/api/vetcare/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT (same attributes).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "X-Requested-With: XMLHttpRequest header missing, or Origin not in CORS_ORIGINS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 403,
+                  "friendlyMessage": "X-Requested-With: XMLHttpRequest header missing, or Origin not in CORS_ORIGINS.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An internal error occurred.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 500,
+                  "friendlyMessage": "An internal error occurred.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "refreshCookie": []
+          }
+        ],
+        "summary": "Sign out",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/vetcare/auth/logout-all": {
+      "post": {
+        "description": "Revokes every session of the account (all devices) and clears the refresh cookie.",
+        "operationId": "AuthController_logoutAll",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "All sessions revoked.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Clears the refresh cookie: vc_rt=; Path=/api/vetcare/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT (same attributes).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token, or revoked session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 401,
+                  "friendlyMessage": "Missing, invalid or expired access token, or revoked session.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "UNAUTHORIZED"
@@ -3367,33 +3692,35 @@
             "bearer": []
           }
         ],
-        "summary": "Get the authenticated profile",
+        "summary": "Sign out everywhere",
         "tags": [
           "Authentication"
         ]
       }
     },
-    "/api/vetcare/auth/change-password": {
-      "post": {
-        "operationId": "AuthController_changePassword",
+    "/api/vetcare/auth/me": {
+      "get": {
+        "operationId": "AuthController_getProfile",
         "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangePasswordDto"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Password changed; the result may include a new session token.",
+            "description": "Authenticated user.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/AuthUserDto"
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
@@ -3404,25 +3731,8 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid input or password confirmation mismatch.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
-                "example": {
-                  "status": 400,
-                  "friendlyMessage": "Invalid input or password confirmation mismatch.",
-                  "success": false,
-                  "result": null,
-                  "errorMetadata": "INVALID_VALUE"
-                }
-              }
-            }
-          },
           "401": {
-            "description": "Authentication required or invalid session.",
+            "description": "Missing, invalid or expired access token, or revoked session.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3430,7 +3740,7 @@
                 },
                 "example": {
                   "status": 401,
-                  "friendlyMessage": "Authentication required or invalid session.",
+                  "friendlyMessage": "Missing, invalid or expired access token, or revoked session.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "UNAUTHORIZED"
@@ -3451,6 +3761,222 @@
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An internal error occurred.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 500,
+                  "friendlyMessage": "An internal error occurred.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the authenticated user",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/vetcare/auth/password-policy": {
+      "get": {
+        "description": "Public. The same policy the server applies to registration, password change, reset and first password.",
+        "operationId": "AuthController_getPasswordPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Password policy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/PasswordPolicyDto"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 200,
+                  "friendlyMessage": "Operation completed successfully.",
+                  "success": true,
+                  "result": {}
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An internal error occurred.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 500,
+                  "friendlyMessage": "An internal error occurred.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the password policy",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/vetcare/auth/change-password": {
+      "post": {
+        "description": "Revokes every session of the account and returns a new one (new access token and refresh cookie). A wrong current password is 400 INVALID_VALUE, never 401.",
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password changed; new session.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "vc_rt=<opaque refresh token>; HttpOnly; Secure; SameSite=Strict; Path=/api/vetcare/auth; Max-Age=<seconds until the session expires>",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/AuthSessionDto"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "status": 200,
+                  "friendlyMessage": "Operation completed successfully.",
+                  "success": true,
+                  "result": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR (password policy) or INVALID_VALUE (wrong current password, confirmation mismatch, new password equal to the current one).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "VALIDATION_ERROR (password policy) or INVALID_VALUE (wrong current password, confirmation mismatch, new password equal to the current one).",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INVALID_VALUE"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token, or revoked session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 401,
+                  "friendlyMessage": "Missing, invalid or expired access token, or revoked session.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You do not have permission to perform this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 403,
+                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Password change limit exceeded (per account).",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                },
+                "example": {
+                  "status": 429,
+                  "friendlyMessage": "Password change limit exceeded (per account).",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "TOO_MANY_REQUESTS"
                 }
               }
             }
@@ -3505,13 +4031,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "object",
+                          "nullable": true,
+                          "example": null
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 202,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": null
                 }
               }
             }
@@ -3535,6 +4075,15 @@
           },
           "429": {
             "description": "Per-IP password recovery request limit exceeded.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -3576,7 +4125,7 @@
     },
     "/api/vetcare/auth/reset-password": {
       "put": {
-        "description": "Public operation with per-IP rate limiting. Requires a valid recovery token and matching new password confirmation.",
+        "description": "Public operation with per-IP rate limiting. Requires a valid single-use token (recovery email or the welcome email of accounts created by staff) and a new password meeting the policy.",
         "operationId": "AuthController_resetPassword",
         "parameters": [],
         "requestBody": {
@@ -3591,23 +4140,37 @@
         },
         "responses": {
           "200": {
-            "description": "Password reset successfully.",
+            "description": "Password set; every session of the account is revoked (sign in again). result is null.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "object",
+                          "nullable": true,
+                          "example": null
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": null
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid or expired token, or invalid recovery input.",
+            "description": "Invalid, expired or already used token, password policy or confirmation mismatch.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3615,7 +4178,7 @@
                 },
                 "example": {
                   "status": 400,
-                  "friendlyMessage": "Invalid or expired token, or invalid recovery input.",
+                  "friendlyMessage": "Invalid, expired or already used token, password policy or confirmation mismatch.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "INVALID_VALUE"
@@ -3625,6 +4188,15 @@
           },
           "429": {
             "description": "Per-IP password recovery attempt limit exceeded.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -9960,7 +10532,7 @@
   },
   "info": {
     "title": "VetCare API",
-    "description": "Veterinary clinic management. Operations are grouped by domain. Sign in at POST /api/vetcare/auth/login and use the token in Authorize for protected operations. JSON responses follow the global success or error contract; HEAD, 204, 304 and file responses do not use this envelope.",
+    "description": "Veterinary clinic management. Operations are grouped by domain. Sign in at POST /api/vetcare/auth/login and use result.accessToken in Authorize for protected operations; the refresh token travels only in the HttpOnly vc_rt cookie. JSON responses follow the global success or error contract; HEAD, 204, 304 and file responses do not use this envelope.",
     "version": "0.0.1",
     "contact": {}
   },
@@ -10045,6 +10617,12 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "type": "http"
+      },
+      "refreshCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "vc_rt",
+        "description": "HttpOnly refresh token cookie (Path=/api/vetcare/auth), set by sign-in, refresh and password change."
       }
     },
     "schemas": {
@@ -10457,14 +11035,90 @@
           },
           "password": {
             "type": "string",
-            "description": "Account password meeting the password policy.",
-            "format": "password"
+            "description": "Account password meeting GET /api/vetcare/auth/password-policy.",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 12,
+            "maxLength": 72
           }
         },
         "required": [
           "name",
           "email",
           "password"
+        ]
+      },
+      "AccountResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": null
+          },
+          "nif": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "Nine digits."
+          },
+          "profilePictureUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "birthDate",
+          "nif",
+          "profilePictureUrl",
+          "isActive",
+          "description",
+          "notes",
+          "createdAt",
+          "updatedAt"
         ]
       },
       "CreateClientDto": {
@@ -10576,6 +11230,159 @@
           }
         }
       },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 255,
+            "example": "ana@example.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "AuthRoleCode": {
+        "type": "string",
+        "enum": [
+          "ADMIN",
+          "EMPLOYEE",
+          "CLIENT"
+        ],
+        "description": "Active system roles. ADMIN = administrator, EMPLOYEE = staff member with an active employee profile, CLIENT = client/tutor. Ordered ADMIN, EMPLOYEE, CLIENT; may be empty."
+      },
+      "AuthUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "roles": {
+            "type": "array",
+            "description": "Active system roles. ADMIN = administrator, EMPLOYEE = staff member with an active employee profile, CLIENT = client/tutor. Ordered ADMIN, EMPLOYEE, CLIENT; may be empty.",
+            "example": [
+              "CLIENT"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AuthRoleCode"
+            }
+          },
+          "profilePictureUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "description": "Always false: the API never issues temporary passwords (staff-created accounts set their first password through the emailed link).",
+            "example": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "roles",
+          "profilePictureUrl",
+          "mustChangePassword"
+        ]
+      },
+      "AuthSessionDto": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "Access JWT; send it as Authorization: Bearer. Keep it in memory only."
+          },
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ],
+            "example": "Bearer"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Seconds until the access token expires.",
+            "example": 900
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUserDto"
+          }
+        },
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn",
+          "user"
+        ]
+      },
+      "PasswordPolicyDto": {
+        "type": "object",
+        "properties": {
+          "minLength": {
+            "type": "integer",
+            "example": 12,
+            "description": "Minimum length in Unicode code points."
+          },
+          "maxLength": {
+            "type": "integer",
+            "example": 72,
+            "description": "Maximum length in Unicode code points."
+          },
+          "maxBytes": {
+            "type": "integer",
+            "example": 72,
+            "description": "Maximum size in UTF-8 bytes (bcrypt limit); non-ASCII characters use 2-4 bytes."
+          },
+          "requireLowercase": {
+            "type": "boolean",
+            "example": true,
+            "description": "At least one lowercase letter (Unicode Ll)."
+          },
+          "requireUppercase": {
+            "type": "boolean",
+            "example": true,
+            "description": "At least one uppercase letter (Unicode Lu)."
+          },
+          "requireDigit": {
+            "type": "boolean",
+            "example": true,
+            "description": "At least one digit 0-9."
+          },
+          "requireSymbol": {
+            "type": "boolean",
+            "example": false,
+            "description": "At least one character that is not a letter, digit or whitespace."
+          }
+        },
+        "required": [
+          "minLength",
+          "maxLength",
+          "maxBytes",
+          "requireLowercase",
+          "requireUppercase",
+          "requireDigit",
+          "requireSymbol"
+        ]
+      },
       "ChangePasswordDto": {
         "type": "object",
         "properties": {
@@ -10583,13 +11390,16 @@
             "type": "string",
             "format": "password",
             "writeOnly": true,
-            "description": "Current account password."
+            "maxLength": 1024,
+            "description": "Current account password (wrong value: 400 INVALID_VALUE)."
           },
           "newPassword": {
             "type": "string",
             "format": "password",
             "writeOnly": true,
-            "description": "New password meeting the password policy."
+            "minLength": 12,
+            "maxLength": 72,
+            "description": "New password meeting GET /api/vetcare/auth/password-policy; must differ from oldPassword."
           },
           "confirmNewPassword": {
             "type": "string",
@@ -10632,7 +11442,9 @@
             "type": "string",
             "format": "password",
             "writeOnly": true,
-            "description": "New password meeting the password policy."
+            "minLength": 12,
+            "maxLength": 72,
+            "description": "New password meeting GET /api/vetcare/auth/password-policy."
           },
           "confirmNewPassword": {
             "type": "string",
