@@ -53,6 +53,8 @@ export class AuthService {
    * so that concurrent refreshes from the same browser get the same successor. Process memory only: with several
    * instances a concurrent refresh served by another instance gets 401 without revoking the session or clearing
    * the cookie.
+   * TODO(scale): with several API instances, move this to a shared store (e.g. Redis), together with the rate-limit
+   * counters of AuthRateLimitGuard.
    */
   private readonly grace = new Map<string, GraceEntry>();
 

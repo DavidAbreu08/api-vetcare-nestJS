@@ -19,7 +19,9 @@ type Rule = { key: string; limit: number; windowMs: number };
 
 /**
  * In-memory fixed windows (per process, like the ThrottlerModule store of the recovery routes). Every request
- * counts, including rejected ones. A deployment with several instances needs a shared store [não verificado].
+ * counts, including rejected ones; the per-account failure counters only count failed sign-ins.
+ * TODO(scale): each API instance has its own counters (and its own refresh grace window in AuthService), so with N
+ * instances a client gets up to N times the limits. Move them to a shared store (e.g. Redis) before scaling out.
  */
 const buckets = new Map<string, Bucket>();
 let lastSweep = 0;
