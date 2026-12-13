@@ -1,6 +1,6 @@
 // Must stay the first import: forces process.env.TZ = "UTC" before anything creates dates or loads TypeORM.
 import "../force-utc";
-import * as bcrypt from "bcrypt";
+import { hashPassword, meetsPasswordPolicy, PASSWORD_POLICY_MESSAGE } from "../auth/password-policy";
 import { Logger } from "@nestjs/common";
 import { isUUID } from "class-validator";
 import dataSource from "./data-source";
@@ -19,8 +19,8 @@ import { SystemSettingCode } from "../app/system-settings/enums/system-setting-c
 async function seedAdmin(): Promise<void> {
   const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD;
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password || password.length < 12) {
-    throw new Error("Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD (at least 12 characters) locally.");
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !meetsPasswordPolicy(password)) {
+    throw new Error(`Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD locally. ${PASSWORD_POLICY_MESSAGE}.`);
   }
   await dataSource.initialize();
   try {
@@ -46,7 +46,7 @@ async function seedAdmin(): Promise<void> {
       console.log("Administrator already exists; password unchanged.");
       return;
     }
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await hashPassword(password);
     const userId = await dataSource.transaction(async manager => {
       const user = await manager.save(manager.create(UsersEntity, {
         email,

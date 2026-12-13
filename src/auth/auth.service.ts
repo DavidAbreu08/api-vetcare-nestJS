@@ -2,37 +2,65 @@ import { applicationError } from "src/app/core/exceptions/application-error";
 import { ErrorMetadata } from "src/app/core/enums/error-metadata.enum";
 import { AuthMessages } from "./auth.messages";
 import { Injectable, Logger } from "@nestjs/common";
-import { UsersEntity } from "src/app/users/entities/users.entity";
 import { UsersService } from "src/app/users/users.service";
-import { compare, compareSync, hash } from "bcrypt";
 import { JwtService } from "@nestjs/jwt";
 import { DataSource, EntityManager } from "typeorm";
+import { randomBytes, randomUUID, createHash } from "crypto";
 import { CurrentUser } from "./types/current-user";
 import { normalizeEmail } from "src/app/core/catalog";
 import { EmailService } from "src/email/email.service";
 import { ResetTokenEntityRepository } from "./repository/reset-token.repository";
+import { RefreshTokenRepository } from "./repository/refresh-token.repository";
+import { RefreshTokenRevocation } from "./entities/refresh-token.entity";
 import { generateResetToken, hashResetToken } from "src/app/core/generated/generate-reset-token";
 import { PersistenceService } from "src/app/core/persistence/persistence.service";
+import { authConfig } from "./auth.config";
+import { hashPassword, verifyPassword } from "./password-policy";
+import { AuthRoleCode, AuthSessionDto, AuthUserDto } from "./dto/auth-session.dto";
+import { REFRESH_TOKEN_FORMAT } from "./refresh-cookie";
 
 /** Per-account issuance limit: at most this many tokens created in RESET_TOKEN_WINDOW_MS. */
 export const RESET_TOKENS_PER_WINDOW = 3;
 export const RESET_TOKEN_WINDOW_MS = 1000 * 60 * 60;
-const BCRYPT_ROUNDS = 10;
+
+/** Audit data of the request that creates or rotates a session. */
+export type ClientContext = { userAgent: string | null; ipAddress: string | null };
+
+/** A session ready to answer: the public body plus the refresh token for the cookie. */
+export type IssuedSession = { body: AuthSessionDto; refreshToken: string; refreshExpiresAt: Date };
+
+/** Result of POST /auth/refresh; on failure the controller answers 401 and clears the cookie when asked to. */
+export type RefreshOutcome = { ok: true; session: IssuedSession } | { ok: false; clearCookie: boolean };
+
+type GraceEntry = { successorToken: string; successorHash: Buffer; userId: string; familyId: string; expiresAt: Date; until: number };
+
+const sha256 = (token: string) => createHash("sha256").update(token, "utf8").digest();
+const unauthorized = (message: string = AuthMessages.INVALID_SESSION) => applicationError(ErrorMetadata.UNAUTHORIZED, message);
 
 /**
- * Lock order: every transaction that writes vc_reset_tokens (forgot, reset, change password, account deletion)
- * locks the vc_users row first and only then reads with locks or writes vc_reset_tokens. With a single order no
- * two of these flows can wait on each other in a cycle (deadlock).
+ * Sign-in, refresh-token sessions and password flows.
+ *
+ * Lock order: every transaction that writes vc_reset_tokens or vc_refresh_tokens (sign-in, refresh, logout, forgot,
+ * reset, change password, account deactivation and deletion) locks the vc_users row first and only then reads with
+ * locks or writes the token tables. With a single order no two of these flows can wait on each other in a cycle.
  */
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  /**
+   * Successors of recently rotated refresh tokens, by the hex hash of the rotated token, kept for the grace window
+   * so that concurrent refreshes from the same browser get the same successor. Process memory only: with several
+   * instances a concurrent refresh served by another instance gets 401 without revoking the session or clearing
+   * the cookie.
+   */
+  private readonly grace = new Map<string, GraceEntry>();
 
   constructor(
     private readonly userService: UsersService,
     private readonly jwtService: JwtService,
     private readonly emailService: EmailService,
     private readonly resetTokenRepo: ResetTokenEntityRepository,
+    private readonly refreshTokens: RefreshTokenRepository,
     private readonly dataSource: DataSource,
     private readonly persistence: PersistenceService,
   ) {}
@@ -41,99 +69,149 @@ export class AuthService {
     return this.persistence.execute(() => this.dataSource.transaction(work));
   }
 
-  async login(user: UsersEntity) {
-    const userEntity = await this.userService.findOneOrFail({
-      email: user.email,
-    });
-    if (!userEntity || !userEntity.isActive) {
-      throw applicationError(ErrorMetadata.UNAUTHORIZED, AuthMessages.INVALID_CREDENTIALS);
-    }
-    return {
-      token: this.signAccessToken(user),
-    };
-  }
-
   /**
-   * Session JWT shared by login and change-password (same payload; expiry from JwtModule signOptions, counted
-   * from iat). With minIssuedAt the iat is never earlier than that instant's second, so a token issued right after a
-   * password change passes isIssuedAfterPasswordChange (iat >= floor(password_changed_at / 1000)) even within the
-   * same second or if the clock steps back; jsonwebtoken keeps an explicit iat and computes exp from it.
+   * Same 401 for an unknown email, a wrong password and an inactive account. bcrypt runs in every case (a dummy hash
+   * when the email is unknown) so the response time does not reveal which one happened.
    */
-  private signAccessToken(user: Pick<UsersEntity, "id" | "email" | "name">, minIssuedAt?: Date): string {
-    const payload: { sub: string; email: string; name: string; iat?: number } = { sub: user.id, email: user.email, name: user.name };
-    if (minIssuedAt) payload.iat = Math.max(Math.floor(Date.now() / 1000), Math.floor(minIssuedAt.getTime() / 1000));
-    return this.jwtService.sign(payload);
-  }
-
-  async validateUser(email: string, password: string) {
+  async login(email: string, password: string, client: ClientContext): Promise<IssuedSession> {
     const normalized = normalizeEmail(email);
-    if (typeof normalized !== "string" || !normalized || typeof password !== "string") return null;
-    const user = await this.userService.findForAuthentication({ email: normalized });
-    if (!user || !user.isActive) return null;
+    const user = typeof normalized === "string" && normalized
+      ? await this.userService.findForAuthentication({ email: normalized })
+      : null;
+    const valid = await verifyPassword(password, user?.passwordHash);
+    if (!user || !valid || !user.isActive) throw unauthorized(AuthMessages.INVALID_CREDENTIALS);
 
-    const isPasswordValid = compareSync(password, user.passwordHash);
-    if (!isPasswordValid) return null;
-
-    return user;
+    const now = new Date();
+    const created = await this.transaction(async manager => {
+      // Re-checked under the account lock: a password change, reset or deactivation that committed meanwhile wins.
+      const current = await this.userService.lockCredentials(manager, user.id);
+      if (!current || !current.isActive || current.passwordHash !== user.passwordHash) return null;
+      return this.createSession(manager, user.id, randomUUID(), new Date(now.getTime() + authConfig().refreshTokenTtlDays * 86_400_000), now, client);
+    });
+    if (!created) throw unauthorized(AuthMessages.INVALID_CREDENTIALS);
+    return this.issue(user.id, created.familyId, created.token, created.expiresAt);
   }
 
   /**
-   * Loads active roles (via vc_user_roles) and the employee profile on every authenticated request.
-   * issuedAt (JWT iat, seconds) must not precede the account's last password change.
+   * Rotation with reuse detection. A rotated token presented again within the grace window returns the same
+   * successor (concurrent requests); any other rotated or revoked token revokes the whole session (family).
    */
-  async validateJwtUser(id: string, issuedAt?: number): Promise<CurrentUser> {
-    const currentUser = await this.userService.loadActor(id, issuedAt);
-    if (!currentUser) throw applicationError(ErrorMetadata.UNAUTHORIZED, AuthMessages.USER_NOT_FOUND_AUTHENTICATION);
+  async refresh(token: string | undefined, client: ClientContext): Promise<RefreshOutcome> {
+    if (!token || !REFRESH_TOKEN_FORMAT.test(token)) return { ok: false, clearCookie: true };
+    const tokenHash = sha256(token);
+    const found = await this.persistence.execute(() => this.refreshTokens.findByHash(this.dataSource.manager, tokenHash));
+    if (!found) return { ok: false, clearCookie: true };
+
+    const now = new Date();
+    type Step = { kind: "rotated" | "grace"; userId: string; familyId: string; token: string; expiresAt: Date } | { kind: "invalid" } | { kind: "race" };
+    const step: Step = await this.transaction(async manager => {
+      const account = await this.userService.lockCredentials(manager, found.userId);
+      const row = await this.refreshTokens.lockByHash(manager, tokenHash);
+      if (!row) return { kind: "invalid" };
+      if (!account || !account.isActive) {
+        await this.refreshTokens.revokeFamily(manager, row.familyId, now, RefreshTokenRevocation.ACCOUNT_DISABLED);
+        return { kind: "invalid" };
+      }
+      if (row.revokedAt) {
+        const graceMs = authConfig().refreshGraceSeconds * 1000;
+        if (row.revokedReason === RefreshTokenRevocation.ROTATED && now.getTime() - row.revokedAt.getTime() <= graceMs) {
+          const cached = this.grace.get(tokenHash.toString("hex"));
+          if (cached && cached.until >= now.getTime() && await this.refreshTokens.isTokenActive(manager, cached.successorHash, now)) {
+            return { kind: "grace", userId: cached.userId, familyId: cached.familyId, token: cached.successorToken, expiresAt: cached.expiresAt };
+          }
+          // Benign race whose successor is unknown here (other instance or restart): refuse without revoking.
+          return { kind: "race" };
+        }
+        await this.refreshTokens.revokeFamily(manager, row.familyId, now, RefreshTokenRevocation.REUSE_DETECTED);
+        return { kind: "invalid" };
+      }
+      if (row.expiresAt.getTime() <= now.getTime()) return { kind: "invalid" };
+
+      const successor = await this.createSession(manager, row.userId, row.familyId, row.expiresAt, now, client);
+      if (!(await this.refreshTokens.markRotated(manager, row.id, successor.id, now))) {
+        throw unauthorized();
+      }
+      this.rememberSuccessor(tokenHash, successor.token, row.userId, row.familyId, row.expiresAt, now);
+      return { kind: "rotated", userId: row.userId, familyId: row.familyId, token: successor.token, expiresAt: row.expiresAt };
+    });
+
+    if (step.kind === "invalid") return { ok: false, clearCookie: true };
+    if (step.kind === "race") return { ok: false, clearCookie: false };
+    try {
+      return { ok: true, session: await this.issue(step.userId, step.familyId, step.token, step.expiresAt) };
+    } catch {
+      // The account became unusable between the commit and the profile read.
+      return { ok: false, clearCookie: true };
+    }
+  }
+
+  /** Idempotent: revokes the session of a known cookie; an absent or unknown cookie changes nothing. */
+  async logout(token: string | undefined): Promise<void> {
+    if (!token || !REFRESH_TOKEN_FORMAT.test(token)) return;
+    const found = await this.persistence.execute(() => this.refreshTokens.findByHash(this.dataSource.manager, sha256(token)));
+    if (!found) return;
+    await this.transaction(async manager => {
+      await this.userService.lockForUpdate(manager, found.userId);
+      await this.refreshTokens.revokeFamily(manager, found.familyId, new Date(), RefreshTokenRevocation.LOGOUT);
+    });
+  }
+
+  /** Revokes every session of the account (all devices). */
+  async logoutAll(userId: string): Promise<void> {
+    await this.transaction(async manager => {
+      await this.userService.lockForUpdate(manager, userId);
+      await this.refreshTokens.revokeAllForUser(manager, userId, new Date(), RefreshTokenRevocation.LOGOUT_ALL);
+    });
+  }
+
+  /**
+   * Bearer validation (JwtStrategy): the session (sid) must still be active and the account active; roles and the
+   * employee profile are reloaded on every request. issuedAt (iat) must not precede the last password change.
+   */
+  async validateJwtUser(id: unknown, issuedAt?: unknown, sessionId?: unknown): Promise<CurrentUser> {
+    if (typeof id !== "string" || typeof sessionId !== "string") throw unauthorized();
+    const active = await this.persistence.execute(() =>
+      this.refreshTokens.isSessionActive(this.dataSource.manager, sessionId, id, new Date()));
+    if (!active) throw unauthorized();
+    const currentUser = await this.userService.loadActor(id, typeof issuedAt === "number" ? issuedAt : undefined);
+    if (!currentUser) throw unauthorized();
     return currentUser;
   }
 
-  /** Account without password, active roles and employee profile (with job titles) or null. */
-  async getProfile(user: CurrentUser) {
-    return this.userService.getAccountProfile(user.id);
+  /** Public profile of GET /auth/me and of every session response. */
+  async getAuthUser(userId: string): Promise<AuthUserDto> {
+    const actor = await this.userService.loadActor(userId, null);
+    if (!actor) throw unauthorized();
+    const roles: AuthRoleCode[] = [];
+    if (actor.isAdmin) roles.push("ADMIN");
+    if (actor.isEmployee) roles.push("EMPLOYEE");
+    if (actor.isClient) roles.push("CLIENT");
+    return { id: actor.id, name: actor.name, email: actor.email, roles, profilePictureUrl: actor.profilePictureUrl ?? null, mustChangePassword: false };
   }
 
   /**
-   * Changes the password, records password_changed_at (JWTs issued in earlier seconds stop working) and
-   * invalidates pending reset/welcome tokens, all in one transaction. After the commit a new session JWT (same
-   * format as login) is returned, since the token used for this request is no longer accepted. If signing fails
-   * the password is already changed, so the operation still succeeds without a token (the client must log in again).
+   * Wrong current password, mismatched confirmation and an unchanged password are 400 INVALID_VALUE (never 401, so
+   * clients keep the session). In one transaction: new hash and password_changed_at, pending reset tokens
+   * invalidated, every session revoked and a new session created; it is returned after the commit.
    */
-  async changePassword(
-    id: string,
-    oldPassword: string,
-    newPassword: string,
-    confirmNewPassword: string
-  ) {
+  async changePassword(id: string, oldPassword: string, newPassword: string, confirmNewPassword: string, client: ClientContext): Promise<IssuedSession> {
     const user = await this.userService.findForAuthentication({ id });
-    if (!user) {
-      throw applicationError(ErrorMetadata.UNAUTHORIZED, AuthMessages.USER_NOT_FOUND_AUTHENTICATION);
-    }
+    if (!user || !user.isActive) throw unauthorized();
+    if (newPassword !== confirmNewPassword) throw applicationError(ErrorMetadata.INVALID_VALUE, AuthMessages.PASSWORD_CONFIRMATION_MISMATCH);
+    if (!(await verifyPassword(oldPassword, user.passwordHash))) throw applicationError(ErrorMetadata.INVALID_VALUE, AuthMessages.INVALID_OLD_PASSWORD);
+    if (newPassword === oldPassword) throw applicationError(ErrorMetadata.INVALID_VALUE, AuthMessages.PASSWORD_UNCHANGED);
 
-    const isPasswordValid = await compare(oldPassword, user.passwordHash);
-
-    if (!isPasswordValid)
-      throw applicationError(ErrorMetadata.UNAUTHORIZED, AuthMessages.INVALID_OLD_PASSWORD);
-
-    if (newPassword !== confirmNewPassword)
-      throw applicationError(ErrorMetadata.UNAUTHORIZED, AuthMessages.PASSWORD_CONFIRMATION_MISMATCH);
-
-    const passwordHash = await hash(newPassword, BCRYPT_ROUNDS);
+    const passwordHash = await hashPassword(newPassword);
     const now = new Date();
-    await this.transaction(async manager => {
-      // The UPDATE of vc_users takes the account row lock before vc_reset_tokens is touched (users -> tokens).
-      if (!(await this.userService.setPasswordHash(manager, user.id, passwordHash, now))) {
-        throw applicationError(ErrorMetadata.UNAUTHORIZED, AuthMessages.USER_NOT_FOUND_AUTHENTICATION);
-      }
+    const created = await this.transaction(async manager => {
+      // The UPDATE of vc_users takes the account row lock before the token tables are touched (users -> tokens).
+      if (!(await this.userService.setPasswordHash(manager, user.id, passwordHash, now))) throw unauthorized();
       await this.resetTokenRepo.invalidatePending(manager, user.id, now);
+      await this.refreshTokens.revokeAllForUser(manager, user.id, now, RefreshTokenRevocation.PASSWORD_CHANGED);
+      return this.createSession(manager, user.id, randomUUID(), new Date(now.getTime() + authConfig().refreshTokenTtlDays * 86_400_000), now, client);
     });
-
-    try {
-      // now is stored exactly (datetime2(7), millisecond Date), so iat >= its second is accepted by loadActor.
-      return { token: this.signAccessToken(user, now) };
-    } catch {
-      this.logger.error(AuthMessages.SESSION_TOKEN_AFTER_PASSWORD_CHANGE_FAILED);
-      return null;
-    }
+    // now is stored exactly (datetime2(7)), so an iat >= its second is accepted by loadActor.
+    return this.issue(user.id, created.familyId, created.token, created.expiresAt, now);
   }
 
   /**
@@ -176,8 +254,9 @@ export class AuthService {
   }
 
   /**
-   * Consumes the token and sets the new password atomically. Unknown, expired and used tokens, and accounts
-   * that are inactive or deleted, all fail with the same message and leave the database unchanged.
+   * Consumes the token and sets the new password atomically, revoking every session of the account. Unknown,
+   * expired and used tokens, and accounts that are inactive or deleted, all fail with the same message and leave
+   * the database unchanged. Also sets the first password of accounts created by staff (welcome link).
    */
   async resetPassword(
     resetToken: string,
@@ -188,7 +267,7 @@ export class AuthService {
       throw applicationError(ErrorMetadata.INVALID_VALUE, AuthMessages.PASSWORD_CONFIRMATION_MISMATCH);
     }
     const tokenHash = hashResetToken(resetToken);
-    const passwordHash = await hash(newPassword, BCRYPT_ROUNDS);
+    const passwordHash = await hashPassword(newPassword);
     const now = new Date();
 
     await this.transaction(async manager => {
@@ -204,8 +283,42 @@ export class AuthService {
         throw applicationError(ErrorMetadata.INVALID_VALUE, AuthMessages.INVALID_RESET_TOKEN);
       }
       await this.resetTokenRepo.invalidatePending(manager, userId, now);
+      await this.refreshTokens.revokeAllForUser(manager, userId, now, RefreshTokenRevocation.PASSWORD_RESET);
     });
 
     return null;
+  }
+
+  /** Inserts a refresh token of the session familyId (a new one for sign-in, the same one for rotation). */
+  private async createSession(manager: EntityManager, userId: string, familyId: string, expiresAt: Date, now: Date, client: ClientContext) {
+    const token = randomBytes(32).toString("base64url");
+    const id = randomUUID();
+    await this.refreshTokens.insert(manager, {
+      id, userId, familyId, tokenHash: sha256(token), createdAt: now, expiresAt,
+      userAgent: client.userAgent, ipAddress: client.ipAddress,
+    });
+    return { id, token, familyId, expiresAt };
+  }
+
+  private rememberSuccessor(rotatedHash: Buffer, successorToken: string, userId: string, familyId: string, expiresAt: Date, now: Date) {
+    const nowMs = now.getTime();
+    for (const [key, entry] of this.grace) if (entry.until < nowMs) this.grace.delete(key);
+    this.grace.set(rotatedHash.toString("hex"), {
+      successorToken, successorHash: sha256(successorToken), userId, familyId, expiresAt,
+      until: nowMs + authConfig().refreshGraceSeconds * 1000,
+    });
+  }
+
+  /**
+   * Access JWT: sub, sid (session), jti, iat, exp. With minIssuedAt the iat is never earlier than that instant's
+   * second, so a token issued right after a password change passes isIssuedAfterPasswordChange.
+   */
+  private async issue(userId: string, familyId: string, refreshToken: string, refreshExpiresAt: Date, minIssuedAt?: Date): Promise<IssuedSession> {
+    const user = await this.getAuthUser(userId);
+    const expiresIn = authConfig().accessTokenTtlSeconds;
+    const payload: { sub: string; sid: string; jti: string; iat?: number } = { sub: userId, sid: familyId, jti: randomUUID() };
+    if (minIssuedAt) payload.iat = Math.max(Math.floor(Date.now() / 1000), Math.floor(minIssuedAt.getTime() / 1000));
+    const accessToken = this.jwtService.sign(payload, { expiresIn });
+    return { body: { accessToken, tokenType: "Bearer", expiresIn, user }, refreshToken, refreshExpiresAt };
   }
 }

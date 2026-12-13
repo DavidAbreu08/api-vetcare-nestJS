@@ -1,4 +1,4 @@
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiCreatedResponse, ApiBadRequestResponse, ApiConflictResponse } from "@nestjs/swagger";
 import {
   Body,
   Controller,
@@ -28,6 +28,9 @@ import { ListUsersQueryDto } from "./dto/list-users-query.dto";
 import { ReplaceUserRolesDto } from "./dto/replace-user-roles.dto";
 import { ResponseMessage } from "../core/decorators/response-message.decorator";
 import { UsersMessages } from "./users.messages";
+import { AccountResponseDto } from "./dto/account-response.dto";
+import { AuthRateLimit, AuthRateLimitGuard } from "src/auth/guards/auth-rate-limit.guard";
+import { ApiTooManyRequestsWithRetryAfter } from "src/auth/auth-openapi";
 
 /** Account data only; employee profiles live in /api/vetcare/employees. */
 @Controller("users")
@@ -54,8 +57,15 @@ export class UsersController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Create user" })
-  async store(@Body() body: CreateUserDto) {
+  @UseGuards(AuthRateLimitGuard)
+  @AuthRateLimit("register")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: "Register a client account", description: "Public self-registration (role CLIENT). Does not sign in: call POST /api/vetcare/auth/login next." })
+  @ApiCreatedResponse({ type: AccountResponseDto, description: "Account created." })
+  @ApiBadRequestResponse({ description: "VALIDATION_ERROR: invalid fields or password policy." })
+  @ApiConflictResponse({ description: "ALREADY_EXISTS: the email or NIF is already in use." })
+  @ApiTooManyRequestsWithRetryAfter("Registration limit exceeded (per IP).")
+  async store(@Body() body: CreateUserDto): Promise<AccountResponseDto> {
     return await this.usersService.create(body);
   }
 

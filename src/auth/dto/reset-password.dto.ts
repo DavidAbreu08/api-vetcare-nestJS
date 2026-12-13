@@ -1,7 +1,6 @@
 import { IsString, Matches } from "class-validator";
-import { MessagesHelper } from "src/app/helpers/messages.helper";
-import { RegExHelper } from "src/app/helpers/regex.helper";
 import { AuthMessages } from "../auth.messages";
+import { IsPasswordPolicy, PASSWORD_POLICY } from "../password-policy";
 import { ApiProperty } from "@nestjs/swagger";
 
 /** Format of the tokens issued by generateResetToken (32 random bytes as lowercase hex). */
@@ -13,9 +12,9 @@ export class ResetPasswordDto {
   @Matches(RESET_TOKEN_FORMAT, { message: AuthMessages.INVALID_RESET_TOKEN_FORMAT })
   resetToken: string;
 
-  @ApiProperty({ type: String, format: "password", writeOnly: true, description: "New password meeting the password policy." })
+  @ApiProperty({ type: String, format: "password", writeOnly: true, minLength: PASSWORD_POLICY.minLength, maxLength: PASSWORD_POLICY.maxLength, description: "New password meeting GET /api/vetcare/auth/password-policy." })
   @IsString()
-  @Matches(RegExHelper.password, { message: MessagesHelper.PASSWORD_VALID })
+  @IsPasswordPolicy()
   newPassword: string;
 
   @ApiProperty({ type: String, format: "password", writeOnly: true, description: "Must match newPassword." })

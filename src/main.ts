@@ -10,6 +10,8 @@ import { setupSwagger } from "./swagger";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { parseTrustProxy } from "./trust-proxy";
 import { configureApiRouting } from "./api-routing";
+import { corsOptions } from "./cors";
+import { authConfig } from "./auth/auth.config";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -34,11 +36,10 @@ async function bootstrap() {
     })
   );
 
-  app.enableCors({
-    origin: process.env.FRONTEND_URL ?? "http://localhost:4200",
-    allowedHeaders: ["Content-Type", "Authorization"],
-    methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
-  });
+  // Credentials (refresh cookie) only for the explicit origin list; also validated by the CSRF guard.
+  app.enableCors(corsOptions());
+  // Fails fast on malformed AUTH_* settings.
+  authConfig();
 
   setupSwagger(app);
   await app.listen(3000);

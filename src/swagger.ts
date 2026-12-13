@@ -31,9 +31,10 @@ export function setupSwagger(app: INestApplication): void {
 export function createSwaggerDocument(app: INestApplication, swagger: typeof Swagger): OpenAPIObject {
   const builder = new swagger.DocumentBuilder()
     .setTitle("VetCare API")
-    .setDescription("Veterinary clinic management. Operations are grouped by domain. Sign in at POST /api/vetcare/auth/login and use the token in Authorize for protected operations. JSON responses follow the global success or error contract; HEAD, 204, 304 and file responses do not use this envelope.")
+    .setDescription("Veterinary clinic management. Operations are grouped by domain. Sign in at POST /api/vetcare/auth/login and use result.accessToken in Authorize for protected operations; the refresh token travels only in the HttpOnly vc_rt cookie. JSON responses follow the global success or error contract; HEAD, 204, 304 and file responses do not use this envelope.")
     .setVersion("0.0.1")
-    .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" }, "bearer");
+    .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" }, "bearer")
+    .addCookieAuth("vc_rt", { type: "apiKey", in: "cookie", name: "vc_rt", description: "HttpOnly refresh token cookie (Path=/api/vetcare/auth), set by sign-in, refresh and password change." }, "refreshCookie");
   for (const tag of SWAGGER_TAGS) builder.addTag(tag.name, tag.description);
 
   return prepareSwaggerDocument(swagger.SwaggerModule.createDocument(app, builder.build()));

@@ -51,6 +51,7 @@ describe("User role management", () => {
       count: jest.fn(async (_entity: unknown, options: any) => options.where.userId instanceof FindOperator
         ? otherAdmins : Number(currentRows.some(row => row.roleId.toLowerCase() === ADMIN_ID))),
       delete: jest.fn(), insert: jest.fn(), softDelete: jest.fn(), save: jest.fn(async (row: unknown) => row),
+      query: jest.fn(async () => undefined),
       createQueryBuilder: jest.fn(() => {
         let column = "";
         const qb: any = {};
@@ -108,6 +109,19 @@ describe("User role management", () => {
       expect(manager.findOne).toHaveBeenCalledWith(UsersEntity, { where: { id: "U-1" }, lock: { mode: "pessimistic_write" } });
       expect(manager.delete).toHaveBeenCalledWith(ResetTokenEntity, { user: { id: "U-1" } });
       expect(manager.softDelete).toHaveBeenCalledWith(UsersEntity, { id: "U-1" });
+      // Every session of the deleted account is revoked in the same transaction.
+      expect(manager.query).toHaveBeenCalledWith(expect.stringContaining("UPDATE [dbo].[vc_refresh_tokens] SET [revoked_at]"),
+        [expect.anything(), expect.objectContaining({ value: "ACCOUNT_DELETED" }), expect.objectContaining({ value: "U-1" })]);
+    });
+
+    it("revokes every session of an account when it is deactivated (R-07)", async () => {
+      otherAdmins = 2;
+      await business.update("U-1", { isActive: false }, admin);
+      expect(manager.query).toHaveBeenCalledWith(expect.stringContaining("UPDATE [dbo].[vc_refresh_tokens] SET [revoked_at]"),
+        [expect.anything(), expect.objectContaining({ value: "ACCOUNT_DISABLED" }), expect.objectContaining({ value: "U-1" })]);
+      manager.query.mockClear();
+      await business.update("U-1", { name: "Other" }, admin);
+      expect(manager.query).not.toHaveBeenCalled();
     });
   });
 
@@ -401,7 +415,8 @@ describe("Welcome tokens of accounts created without a password", () => {
     expect(tokenRow).toMatchObject({ userId: "U-NEW", usedAt: null });
     expect(tokenRow.tokenHash).toEqual(createHash("sha256").update(token, "utf8").digest());
     expect(tokenRow.createdAt).toBeInstanceOf(Date);
-    expect(tokenRow.expiresAt.getTime() - tokenRow.createdAt.getTime()).toBe(60 * 60 * 1000);
+    // Welcome ("set your password") tokens last AUTH_WELCOME_TOKEN_TTL_HOURS (default 72 h), unlike recovery tokens (1 h).
+    expect(tokenRow.expiresAt.getTime() - tokenRow.createdAt.getTime()).toBe(72 * 60 * 60 * 1000);
     for (const call of [...manager.insert.mock.calls, ...manager.save.mock.calls, ...manager.create.mock.calls]) {
       expect(JSON.stringify(call)).not.toContain(token);
     }

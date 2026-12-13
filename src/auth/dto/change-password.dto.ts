@@ -1,16 +1,16 @@
-import { IsString, Matches } from "class-validator";
-import { MessagesHelper } from "src/app/helpers/messages.helper";
-import { RegExHelper } from "src/app/helpers/regex.helper";
+import { IsString, MaxLength } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
+import { IsPasswordPolicy, PASSWORD_POLICY } from "../password-policy";
 
 export class ChangePasswordDto {
-  @ApiProperty({ type: String, format: "password", writeOnly: true, description: "Current account password." })
+  @ApiProperty({ type: String, format: "password", writeOnly: true, maxLength: 1024, description: "Current account password (wrong value: 400 INVALID_VALUE)." })
   @IsString()
+  @MaxLength(1024)
   oldPassword: string;
 
-  @ApiProperty({ type: String, format: "password", writeOnly: true, description: "New password meeting the password policy." })
+  @ApiProperty({ type: String, format: "password", writeOnly: true, minLength: PASSWORD_POLICY.minLength, maxLength: PASSWORD_POLICY.maxLength, description: "New password meeting GET /api/vetcare/auth/password-policy; must differ from oldPassword." })
   @IsString()
-  @Matches(RegExHelper.password, { message: MessagesHelper.PASSWORD_VALID })
+  @IsPasswordPolicy()
   newPassword: string;
 
   @ApiProperty({ type: String, format: "password", writeOnly: true, description: "Must match newPassword." })

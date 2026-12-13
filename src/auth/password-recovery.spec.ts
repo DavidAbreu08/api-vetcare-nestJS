@@ -10,10 +10,12 @@ import { UsersService } from "src/app/users/users.service";
 import { AuthMessages } from "./auth.messages";
 import { AuthService, RESET_TOKENS_PER_WINDOW } from "./auth.service";
 import { ResetTokenEntityRepository } from "./repository/reset-token.repository";
+import { RefreshTokenRepository } from "./repository/refresh-token.repository";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 import { jwtSecret } from "./jwt-secret";
 
 type TokenRow = { userId: string; tokenHash: Buffer; expiresAt: Date; usedAt: Date | null; createdAt: Date };
+type SessionRow = { id: string; userId: string; familyId: string; tokenHash: Buffer; expiresAt: Date; revokedAt: Date | null; revokedReason: string | null };
 type UserRow = { id: string; email: string; name: string; isActive: boolean; deletedAt: Date | null; passwordHash: string; passwordChangedAt: Date | null };
 
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest();
@@ -25,7 +27,7 @@ const HOUR = 60 * 60 * 1000;
  * UsersBusinessService with their SQL semantics; a transaction is rolled back when its work throws.
  */
 function fakeDatabase() {
-  const db = { tokens: [] as TokenRow[], users: [] as UserRow[], statements: [] as string[] };
+  const db = { tokens: [] as TokenRow[], users: [] as UserRow[], sessions: [] as SessionRow[], statements: [] as string[] };
   const manager = {
     query: jest.fn(async (sql: string, typed: MssqlParameter[]) => {
       // Every raw parameter is typed (datetime2 instants, varbinary hash, uniqueidentifier ids).
@@ -68,18 +70,36 @@ function fakeDatabase() {
         Object.assign(user, { passwordHash, passwordChangedAt: now });
         return [{ id }];
       }
+      if (sql.startsWith("UPDATE [dbo].[vc_refresh_tokens] SET [revoked_at] = @0, [revoked_reason] = @1 WHERE [user_id] = @2 AND [revoked_at] IS NULL")) {
+        db.statements.push("revoke-sessions");
+        const [now, reason, userId] = params as [Date, string, string];
+        db.sessions.filter(r => r.userId === userId && r.revokedAt === null).forEach(r => Object.assign(r, { revokedAt: now, revokedReason: reason }));
+        return undefined;
+      }
+      if (sql.startsWith("INSERT INTO [dbo].[vc_refresh_tokens]")) {
+        db.statements.push("session");
+        const [id, userId, familyId, tokenHash, , expiresAt] = params as [string, string, string, Buffer, Date, Date];
+        db.sessions.push({ id, userId, familyId, tokenHash, expiresAt, revokedAt: null, revokedReason: null });
+        return undefined;
+      }
+      if (sql.startsWith("SELECT TOP (1) 1 AS [active] FROM [dbo].[vc_refresh_tokens]")) {
+        const [familyId, userId, now] = params as [string, string, Date];
+        return db.sessions.filter(r => r.familyId === familyId && r.userId === userId && r.revokedAt === null && r.expiresAt > now).map(() => ({ active: 1 }));
+      }
       throw new Error(`Unexpected SQL: ${sql}`);
     }),
     insert: jest.fn(async (_entity: unknown, row: TokenRow) => { db.statements.push("insert"); db.tokens.push({ ...row }); }),
   };
   const dataSource = {
+    manager,
     transaction: jest.fn(async (work: (m: unknown) => Promise<unknown>) => {
-      const snapshot = { tokens: db.tokens.map(t => ({ ...t })), users: db.users.map(u => ({ ...u })) };
+      const snapshot = { tokens: db.tokens.map(t => ({ ...t })), users: db.users.map(u => ({ ...u })), sessions: db.sessions.map(r => ({ ...r })) };
       try {
         return await work(manager);
       } catch (error) {
         db.tokens = snapshot.tokens;
         db.users = snapshot.users;
+        db.sessions = snapshot.sessions;
         throw error;
       }
     }),
@@ -119,14 +139,14 @@ describe("Password recovery", () => {
     email = { sendResetPasswordEmail: jest.fn(async () => undefined) };
     // Minimal collaborators so loadActor (JwtStrategy) can run against the in-memory vc_users.
     const employees = { findOne: jest.fn(async () => null) };
-    const settings = { systemRoleFlags: jest.fn(async () => ({ isAdmin: false, isEmployee: false, isClient: true })) };
+    const settings = { resolveRoleId: jest.fn(async () => "R-EMPLOYEE"), systemRoleFlags: jest.fn(async () => ({ isAdmin: false, isEmployee: false, isClient: true })) };
     const membership = { activeRolesOf: jest.fn(async () => []) };
     const business = new UsersBusinessService(new PersistenceService(), fake.dataSource as any, fake.usersRepository as any, employees as any, {} as any, settings as any, membership as any, {} as any);
     const repository = new ResetTokenEntityRepository({ createEntityManager: () => ({}) } as any);
     // Same signing options as AuthModule (JwtModule.registerAsync).
     process.env.JWT_SECRET_KEY ??= "test-secret-for-password-recovery-spec";
-    jwt = new JwtService({ secret: jwtSecret(), signOptions: { expiresIn: "1h" } });
-    auth = new AuthService(new UsersService(business), jwt, email as any, repository, fake.dataSource as any, new PersistenceService());
+    jwt = new JwtService({ secret: jwtSecret() });
+    auth = new AuthService(new UsersService(business), jwt, email as any, repository, new RefreshTokenRepository(), fake.dataSource as any, new PersistenceService());
     logs = (["log", "error", "warn", "debug", "verbose"] as const).map(level => jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined));
     jest.spyOn(console, "log").mockImplementation(() => undefined);
     jest.spyOn(console, "error").mockImplementation(() => undefined);
@@ -241,7 +261,7 @@ describe("Password recovery", () => {
       expect(require("bcrypt").compareSync(PASSWORD, stored.passwordHash)).toBe(true);
       expect(stored.passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(before);
       // Users-first: token read without locks, account row locked, then token consumed and password set.
-      expect(fake.db.statements).toEqual(["lookup", "lock", "consume", "user", "invalidate"]);
+      expect(fake.db.statements).toEqual(["lookup", "lock", "consume", "user", "invalidate", "revoke-sessions"]);
       // Single use.
       await generic(auth.resetPassword(TOKEN, PASSWORD, PASSWORD));
     });
@@ -279,45 +299,62 @@ describe("Password recovery", () => {
     });
   });
 
+  describe("resetPassword revokes sessions", () => {
+    it("revokes every active session of the account in the same transaction", async () => {
+      addUser();
+      addToken("c".repeat(64));
+      fake.db.sessions.push({ id: "R-1", userId: "U-1", familyId: "F-1", tokenHash: sha256("x"), expiresAt: new Date(Date.now() + HOUR), revokedAt: null, revokedReason: null });
+      await auth.resetPassword("c".repeat(64), PASSWORD, PASSWORD);
+      expect(fake.db.sessions[0]).toMatchObject({ revokedReason: "PASSWORD_RESET", revokedAt: expect.any(Date) });
+    });
+  });
+
   describe("changePassword", () => {
-    it("updates password_changed_at and invalidates pending tokens in one transaction", async () => {
+    const client = { userAgent: "jest", ipAddress: "127.0.0.1" };
+
+    it("updates the password, invalidates pending tokens, revokes every session and opens a new one in one transaction", async () => {
       addUser();
       addToken("a".repeat(64));
-      await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD);
+      fake.db.sessions.push({ id: "R-1", userId: "U-1", familyId: "F-OLD", tokenHash: sha256("x"), expiresAt: new Date(Date.now() + HOUR), revokedAt: null, revokedReason: null });
+      const session = await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD, client);
       expect(fake.db.users[0].passwordChangedAt).toBeInstanceOf(Date);
       expect(fake.db.tokens[0].usedAt).toEqual(fake.db.users[0].passwordChangedAt);
       expect(fake.dataSource.transaction).toHaveBeenCalledTimes(1);
-      expect(fake.db.statements).toEqual(["user", "invalidate"]);
+      expect(fake.db.statements).toEqual(["user", "invalidate", "revoke-sessions", "session"]);
+      expect(fake.db.sessions[0]).toMatchObject({ familyId: "F-OLD", revokedReason: "PASSWORD_CHANGED" });
+      const created = fake.db.sessions[1];
+      expect(created).toMatchObject({ userId: "U-1", revokedAt: null });
+      expect(created.familyId).not.toBe("F-OLD");
+      expect(created.tokenHash.equals(sha256(session.refreshToken))).toBe(true);
+      expect(session.body).toMatchObject({ tokenType: "Bearer", expiresIn: 900, user: { id: "U-1", roles: ["CLIENT"], mustChangePassword: false } });
     });
 
-    describe("returns a new session JWT", () => {
+    describe("returns a new session", () => {
       const CHANGE_AT = new Date("2026-11-16T10:00:05.700Z");
       const strategy = () => new JwtStrategy(auth);
       // Only Date is faked (bcrypt and the fake transaction keep real timers).
       beforeEach(() => jest.useFakeTimers({ now: CHANGE_AT, doNotFake: ["hrtime", "nextTick", "performance", "queueMicrotask", "requestAnimationFrame", "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback", "setImmediate", "clearImmediate", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] }));
       afterEach(() => jest.useRealTimers());
 
-      it("issues the token after the commit, like login, accepted by JwtStrategy in the same second", async () => {
+      it("issues an access token (sub, sid, jti, iat, exp) after the commit, accepted by JwtStrategy in the same second", async () => {
         addUser();
-        const response = await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD);
-        expect(response).toEqual({ token: expect.any(String) });
+        const session = await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD, client);
         const changedAt = fake.db.users[0].passwordChangedAt!;
         expect(changedAt).toEqual(CHANGE_AT);
-        const payload = jwt.verify(response!.token);
-        expect(payload).toMatchObject({ sub: "U-1", email: "ana@x.pt", name: "Ana" });
+        const payload = jwt.verify(session.body.accessToken);
+        expect(Object.keys(payload).sort()).toEqual(["exp", "iat", "jti", "sid", "sub"]);
+        expect(payload).toMatchObject({ sub: "U-1", sid: fake.db.sessions[0].familyId });
         expect(payload.iat).toBe(Math.floor(changedAt.getTime() / 1000));
-        expect(payload.exp - payload.iat).toBe(3600);
-        // Same payload shape and expiry as a login token.
-        const login = jwt.verify((await auth.login({ id: "U-1", email: "ana@x.pt", name: "Ana" } as any)).token);
-        expect(Object.keys(login).sort()).toEqual(Object.keys(payload).sort());
+        expect(payload.exp - payload.iat).toBe(900);
         await expect(strategy().validate(payload)).resolves.toMatchObject({ id: "U-1", email: "ana@x.pt" });
       });
 
-      it("keeps rejecting the token used for the request (issued in an earlier second)", async () => {
+      it("rejects the access token used for the request (its session was revoked)", async () => {
         addUser();
-        const previous = jwt.verify(jwt.sign({ sub: "U-1", email: "ana@x.pt", name: "Ana", iat: Math.floor(CHANGE_AT.getTime() / 1000) - 1 }));
+        fake.db.sessions.push({ id: "R-1", userId: "U-1", familyId: "F-OLD", tokenHash: sha256("x"), expiresAt: new Date(CHANGE_AT.getTime() + HOUR), revokedAt: null, revokedReason: null });
+        const previous = jwt.verify(jwt.sign({ sub: "U-1", sid: "F-OLD", iat: Math.floor(CHANGE_AT.getTime() / 1000) + 1 }));
         await expect(strategy().validate(previous)).resolves.toMatchObject({ id: "U-1" });
-        await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD);
+        await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD, client);
         await expect(strategy().validate(previous)).rejects.toBeInstanceOf(UnauthorizedException);
       });
 
@@ -329,7 +366,7 @@ describe("Password recovery", () => {
           jest.setSystemTime(new Date(CHANGE_AT.getTime() - 2000));
           return result;
         });
-        const token = (await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD))!.token;
+        const token = (await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD, client)).body.accessToken;
         jest.setSystemTime(CHANGE_AT);
         const payload = jwt.verify(token);
         expect(payload.iat).toBe(Math.floor(CHANGE_AT.getTime() / 1000));
@@ -349,33 +386,24 @@ describe("Password recovery", () => {
           order.push("sign");
           return JwtService.prototype.sign.apply(jwt, args);
         }) as any);
-        await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD);
+        await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD, client);
         expect(order).toEqual(["commit", "sign"]);
         expect(sign).toHaveBeenCalledTimes(1);
       });
 
-      it("still succeeds without a token when signing fails after the commit", async () => {
-        addUser();
-        jest.spyOn(jwt, "sign").mockImplementation(() => { throw new Error("secret=leak"); });
-        const response = await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD);
-        expect(response).toBeNull();
-        expect(fake.db.users[0].passwordChangedAt).toEqual(CHANGE_AT);
-        expect(compareSync(PASSWORD, fake.db.users[0].passwordHash)).toBe(true);
-        expect(loggedText()).toContain(AuthMessages.SESSION_TOKEN_AFTER_PASSWORD_CHANGE_FAILED);
-        expect(loggedText()).not.toContain("leak");
-      });
-
-      it("returns no token when the change fails", async () => {
+      it("returns no session when the account is inactive", async () => {
         addUser({ isActive: false });
         const sign = jest.spyOn(jwt, "sign");
-        await expect(auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD)).rejects.toBeInstanceOf(UnauthorizedException);
+        await expect(auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD, client)).rejects.toBeInstanceOf(UnauthorizedException);
         expect(sign).not.toHaveBeenCalled();
       });
     });
 
-    it("keeps rejecting a wrong old password without writing", async () => {
-      addUser();
-      await expect(auth.changePassword("U-1", "Wrong#12345", PASSWORD, PASSWORD)).rejects.toBeInstanceOf(UnauthorizedException);
+    it("answers 400 INVALID_VALUE (never 401) for a wrong current password, a mismatch or an unchanged password, without writing", async () => {
+      addUser({ passwordHash: hashSync("Old#12345678", 4) });
+      await expect(auth.changePassword("U-1", "Wrong#12345678", PASSWORD, PASSWORD, client)).rejects.toThrow(new BadRequestException(AuthMessages.INVALID_OLD_PASSWORD));
+      await expect(auth.changePassword("U-1", "Old#12345678", PASSWORD, "Other#123456", client)).rejects.toThrow(new BadRequestException(AuthMessages.PASSWORD_CONFIRMATION_MISMATCH));
+      await expect(auth.changePassword("U-1", "Old#12345678", "Old#12345678", "Old#12345678", client)).rejects.toThrow(new BadRequestException(AuthMessages.PASSWORD_UNCHANGED));
       expect(fake.db.statements).toEqual([]);
     });
   });

@@ -1,9 +1,8 @@
 import { DescriptiveMetadataDto } from "../../core/dto/metadata.dto";
 import { ApiProperty } from "@nestjs/swagger";
-import { IsNotEmpty, Matches } from "class-validator";
-import { RegExHelper } from "../../helpers/regex.helper";
-import { MessagesHelper } from "../../helpers/messages.helper";
+import { IsString } from "class-validator";
 import { AccountField } from "./account-fields";
+import { IsPasswordPolicy, PASSWORD_POLICY } from "src/auth/password-policy";
 
 /** Self-register a client account with a password; the role in CLIENT_ROLE_ID is assigned. */
 export class CreateUserDto extends DescriptiveMetadataDto {
@@ -15,8 +14,8 @@ export class CreateUserDto extends DescriptiveMetadataDto {
   @ApiProperty({ description: "Email address used for the account (stored lowercase).", maxLength: 255 })
   email: string;
 
-  @IsNotEmpty()
-  @Matches(RegExHelper.password, { message: MessagesHelper.PASSWORD_VALID })
-  @ApiProperty({ description: "Account password meeting the password policy.", format: "password" })
+  @IsString()
+  @IsPasswordPolicy()
+  @ApiProperty({ description: "Account password meeting GET /api/vetcare/auth/password-policy.", format: "password", writeOnly: true, minLength: PASSWORD_POLICY.minLength, maxLength: PASSWORD_POLICY.maxLength })
   password: string;
 }

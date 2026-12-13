@@ -9,10 +9,11 @@ export function hashResetToken(token: string): Buffer {
 }
 
 /**
- * Generates a random reset token (32 bytes as 64 lowercase hex characters) with its expiry.
- * Only tokenHash is persisted; the plain token travels exclusively in the email link.
+ * Generates a random reset token (32 bytes as 64 lowercase hex characters) with its expiry (default one hour;
+ * welcome "set your password" tokens pass a longer ttlMs). Only tokenHash is persisted; the plain token travels
+ * exclusively in the email link.
  */
-export function generateResetToken(now: Date = new Date()): { token: string; tokenHash: Buffer; expiresAt: Date } {
+export function generateResetToken(now: Date = new Date(), ttlMs: number = RESET_TOKEN_TTL_MS): { token: string; tokenHash: Buffer; expiresAt: Date } {
   const token = crypto.randomBytes(32).toString("hex");
-  return { token, tokenHash: hashResetToken(token), expiresAt: new Date(now.getTime() + RESET_TOKEN_TTL_MS) };
+  return { token, tokenHash: hashResetToken(token), expiresAt: new Date(now.getTime() + ttlMs) };
 }

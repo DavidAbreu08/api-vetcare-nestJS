@@ -14,6 +14,7 @@ import { AuthModule } from "./auth.module";
 import { AuthService } from "./auth.service";
 import { ResetTokenService } from "./reset-token.service";
 import { ResetTokenEntity } from "./entities/reset-token.entity";
+import { RefreshTokenEntity } from "./entities/refresh-token.entity";
 import { ThrottlerModule } from "@nestjs/throttler";
 
 @Global()
@@ -26,7 +27,7 @@ it("resolves AuthModule (route throttler guard, cleanup cron, users) without a d
   const builder = Test.createTestingModule({
     imports: [FakeDataSourceModule, ThrottlerModule.forRoot([]), PersistenceModule, SystemSettingsModule, AuthModule],
   });
-  for (const entity of [SystemSettingEntity, RoleEntity, UserRoleEntity, UsersEntity, EmployeeEntity, ResetTokenEntity, AnimalOwnerEntity]) {
+  for (const entity of [SystemSettingEntity, RoleEntity, UserRoleEntity, UsersEntity, EmployeeEntity, ResetTokenEntity, RefreshTokenEntity, AnimalOwnerEntity]) {
     builder.overrideProvider(getRepositoryToken(entity)).useValue({});
   }
   const module = await builder.compile();

@@ -11,11 +11,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: jwtSecret(),
+      algorithms: ["HS256"],
     });
   }
 
-  /** iat is forwarded so tokens issued before the last password change are rejected. */
+  /** sid must name an active session; iat is forwarded so tokens issued before the last password change are rejected. */
   async validate(payload: any) {
-    return this.authService.validateJwtUser(payload.sub, payload.iat);
+    return this.authService.validateJwtUser(payload?.sub, payload?.iat, payload?.sid);
   }
 }

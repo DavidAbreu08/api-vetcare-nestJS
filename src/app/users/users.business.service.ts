@@ -9,7 +9,6 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { CreateUserDto } from "./dto/create-user.dto";
 import { generateRandomPassword } from "../core/generated/genarate-random.password";
-import * as bcrypt from "bcrypt";
 import { EmailService } from "src/email/email.service";
 import { generateResetToken } from "../core/generated/generate-reset-token";
 import { CreateClientDto } from "./dto/create-client.dto";
@@ -22,6 +21,10 @@ import { RoleEntity } from "../roles/entities/role.entity";
 import { UserRoleEntity } from "../roles/entities/user-role.entity";
 import { EmployeeEntity } from "../employees/entities/employee.entity";
 import { ResetTokenEntity } from "src/auth/entities/reset-token.entity";
+import { RefreshTokenRevocation } from "src/auth/entities/refresh-token.entity";
+import { revokeUserSessions } from "src/auth/repository/refresh-token.repository";
+import { hashPassword } from "src/auth/password-policy";
+import { authConfig } from "src/auth/auth.config";
 import { catalogSummary, normalizeEmail, normalizeId, todayKey } from "../core/catalog";
 import { serializeAccount, serializeEmployee } from "../employees/employee.serializer";
 import { CLINIC_POLICY } from "../reservation/reservation-policy";
@@ -108,10 +111,11 @@ export class UsersBusinessService {
    * termination date that passes without any save takes effect immediately; in that case the EMPLOYEE
    * role id is also left out of roleIds so @Roles(EMPLOYEE) denies access.
    */
-  async loadActor(id: string, issuedAt?: number): Promise<(Actor & { email: string; name: string }) | null> {
+  async loadActor(id: string, issuedAt?: number | null): Promise<(Actor & { email: string; name: string; profilePictureUrl: string | null }) | null> {
     const user = await this.persistence.execute(() => this.usersRepository.findOne({ where: { id } }));
     if (!user || !user.isActive) return null;
-    if (!isIssuedAfterPasswordChange(issuedAt, user.passwordChangedAt)) return null;
+    // issuedAt null: server-side read of the profile (no token to check), e.g. the user of a session response.
+    if (issuedAt !== null && !isIssuedAfterPasswordChange(issuedAt, user.passwordChangedAt)) return null;
     const heldRoleIds = (await this.membership.activeRolesOf(user.id)).map(role => normalizeId(role.id));
     const flags = await this.settings.systemRoleFlags(heldRoleIds);
     const employee = await this.persistence.execute(() => this.employeesRepository.findOne({
@@ -123,7 +127,7 @@ export class UsersBusinessService {
       const employeeRoleId = await this.settings.resolveRoleId(SystemRole.EMPLOYEE);
       roleIds = heldRoleIds.filter(roleId => roleId !== employeeRoleId);
     }
-    return { id: user.id, email: user.email, name: user.name, roleIds, ...flags, isEmployee, employeeId: employee?.id ?? null };
+    return { id: user.id, email: user.email, name: user.name, profilePictureUrl: user.profilePictureUrl ?? null, roleIds, ...flags, isEmployee, employeeId: employee?.id ?? null };
   }
 
   /** Contract of GET /api/vetcare/auth/me: account, active roles and employee profile (or null). */
@@ -158,7 +162,7 @@ export class UsersBusinessService {
     const email = normalizeEmail(data.email) as string;
     this.assertBirthDate(data.birthDate);
     await this.assertUniqueIdentity(manager, email, data.nif);
-    const passwordHash = await bcrypt.hash(data.password ?? generateRandomPassword(), 10);
+    const passwordHash = await hashPassword(data.password ?? generateRandomPassword());
     const user = await manager.save(manager.create(UsersEntity, {
       name: data.name.trim(), email, passwordHash, phone: data.phone ?? null, birthDate: data.birthDate ?? null,
       nif: data.nif ?? null, profilePictureUrl: data.profilePictureUrl ?? null,
@@ -168,9 +172,10 @@ export class UsersBusinessService {
     if (roleIds.length) await manager.insert(UserRoleEntity, roleIds.map(roleId => ({ userId: user.id, roleId, assignedBy })));
     let resetToken: string | null = null;
     if (data.password === undefined) {
-      // Only the hash is stored; the plain token is returned for the welcome email.
+      // Only the hash is stored; the plain token is returned for the welcome ("set your password") email, which
+      // lives longer than a recovery token (AUTH_WELCOME_TOKEN_TTL_HOURS) and is consumed by PUT /auth/reset-password.
       const now = new Date();
-      const generated = generateResetToken(now);
+      const generated = generateResetToken(now, authConfig().welcomeTokenTtlHours * 60 * 60 * 1000);
       resetToken = generated.token;
       await manager.insert(ResetTokenEntity, { userId: user.id, tokenHash: generated.tokenHash, expiresAt: generated.expiresAt, createdAt: now, usedAt: null });
     }
@@ -212,6 +217,8 @@ export class UsersBusinessService {
       }
       if (data.isActive !== undefined) user.isActive = data.isActive;
       await manager.save(user);
+      // A deactivated account loses its sessions at once (access tokens are also refused by loadActor).
+      if (data.isActive === false) await revokeUserSessions(manager, user.id, new Date(), RefreshTokenRevocation.ACCOUNT_DISABLED);
     });
     return null;
   }
@@ -226,6 +233,20 @@ export class UsersBusinessService {
       [uuidParam(id)],
     );
     return rows?.length === 1;
+  }
+
+  /**
+   * Locks the account row (UPDLOCK, ROWLOCK) and returns its credential state, or null for a missing or soft-deleted
+   * account. Used by sign-in and refresh to re-check the account under the lock that serializes them with password
+   * changes, resets and deactivation (users -> refresh tokens order).
+   */
+  async lockCredentials(manager: EntityManager, id: string): Promise<{ passwordHash: string; isActive: boolean } | null> {
+    const rows: { password_hash: string; is_active: boolean | number }[] = await manager.query(
+      "SELECT [password_hash], [is_active] FROM [dbo].[vc_users] WITH (UPDLOCK, ROWLOCK) WHERE [id] = @0 AND [deleted_at] IS NULL",
+      [uuidParam(id)],
+    );
+    if (rows?.length !== 1) return null;
+    return { passwordHash: rows[0].password_hash, isActive: rows[0].is_active === true || rows[0].is_active === 1 };
   }
 
   /**
@@ -258,6 +279,7 @@ export class UsersBusinessService {
       await this.assertAnotherAdminRemains(manager, user.id);
       await this.releaseTutorships(manager, user.id, AnimalOwnerEndReason.ACCOUNT_DELETED, actor?.id ?? null);
       await manager.delete(ResetTokenEntity, { user: { id: user.id } });
+      await revokeUserSessions(manager, user.id, new Date(), RefreshTokenRevocation.ACCOUNT_DELETED);
       await manager.softDelete(UsersEntity, { id: user.id });
     });
   }

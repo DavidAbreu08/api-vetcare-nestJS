@@ -114,7 +114,8 @@ export function prepareSwaggerDocument(document: OpenAPIObject): OpenAPIObject {
       if (!operation) continue;
       operation.responses[500] ??= { description: "An internal error occurred." };
       const security = operation.security ?? document.security;
-      if (security?.some(requirement => Object.keys(requirement).length > 0)) {
+      // Default 401/403 only for bearer-protected operations; cookie routes declare their own responses.
+      if (security?.some(requirement => "bearer" in requirement)) {
         operation.responses[401] ??= { description: "Authentication required or invalid session." };
         operation.responses[403] ??= { description: "You do not have permission to perform this operation." };
       }
