@@ -33,3 +33,20 @@ describe("EmailService error translation", () => {
     }
   });
 });
+
+describe("EmailService welcome template", () => {
+  const original = process.env.AUTH_WELCOME_TOKEN_TTL_HOURS;
+  afterEach(() => {
+    if (original === undefined) delete process.env.AUTH_WELCOME_TOKEN_TTL_HOURS;
+    else process.env.AUTH_WELCOME_TOKEN_TTL_HOURS = original;
+  });
+
+  it("states the real lifetime of the welcome token (AUTH_WELCOME_TOKEN_TTL_HOURS), not the 1 hour of recovery links", () => {
+    delete process.env.AUTH_WELCOME_TOKEN_TTL_HOURS;
+    const html = new EmailService().htmlTemplate("https://app.example/auth/reset-password?token=t");
+    expect(html).toContain("This link will expire in 72 hours.");
+    expect(html).not.toContain("1 hour");
+    process.env.AUTH_WELCOME_TOKEN_TTL_HOURS = "1";
+    expect(new EmailService().htmlTemplate("x")).toContain("This link will expire in 1 hour.");
+  });
+});

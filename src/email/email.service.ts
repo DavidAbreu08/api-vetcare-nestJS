@@ -3,6 +3,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import * as nodemailer from "nodemailer";
 import { applicationError } from "../app/core/exceptions/application-error";
 import { ErrorMetadata } from "../app/core/enums/error-metadata.enum";
+import { authConfig } from "../auth/auth.config";
 
 const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -24,13 +25,15 @@ export class EmailService {
     },
   });
 
+  /** Welcome ("set your password") email; the link lasts AUTH_WELCOME_TOKEN_TTL_HOURS, like the token it carries. */
   public htmlTemplate(link: string): string {
+    const hours = authConfig().welcomeTokenTtlHours;
     return `
       <div style="font-family: Arial, sans-serif; color: #333;">
         <h2>Welcome to VetCare!</h2>
         <p>Your account has been created.</p>
         <p>
-          Please click the button below to create your password. This link will expire in 1 hour.
+          Please click the button below to create your password. This link will expire in ${hours} ${hours === 1 ? "hour" : "hours"}.
         </p>
         <a href="${escapeHtml(link)}" style="
           display: inline-block;
