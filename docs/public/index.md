@@ -105,7 +105,7 @@ These codes are fixed by the contract; they do not change if the role catalog is
 
 ### Password policy
 
-One policy for registration, password change, reset and first password, published by `GET /password-policy`: 12 to 72 characters, at most 72 bytes in UTF-8, at least one lowercase letter (Unicode `Ll`), one uppercase letter (Unicode `Lu`) and one digit `0-9`; a symbol is optional. bcrypt reads only the first 72 bytes, so longer passwords are rejected with 400 instead of being truncated (no pre-hash). Hashes use bcrypt cost 12; sign-in compares against a dummy hash when the email is unknown, so response time does not reveal whether an account exists. The login body is not checked against the policy (older passwords keep working); it is limited to 1024 characters.
+One policy for registration, password change, reset and first password, published by `GET /password-policy`: 12 to 72 characters, at most 72 bytes in UTF-8, at least one lowercase letter (Unicode `Ll`), one uppercase letter (Unicode `Lu`) and one digit `0-9`; a symbol is optional. bcrypt reads only the first 72 bytes, so longer passwords are rejected with 400 instead of being truncated (no pre-hash). New hashes use bcrypt cost 12; older accounts keep cost 10, and sign-in pads their comparison to the same work. Sign-in compares against a dummy hash when the email is unknown, so response time does not reveal whether an account exists. The login body is not checked against the policy (older passwords keep working); it is limited to 1024 characters.
 
 ### First password of accounts created by staff
 
