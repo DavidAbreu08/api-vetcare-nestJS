@@ -93,6 +93,11 @@ function roundsOf(passwordHash: string): number {
   }
 }
 
+/** True for a stored bcrypt hash below BCRYPT_COST (accounts from before auth v2): re-hashed on the next sign-in. */
+export function needsRehash(passwordHash: string | null | undefined): boolean {
+  return !!passwordHash && roundsOf(passwordHash) < BCRYPT_COST;
+}
+
 /**
  * Constant-time bcrypt comparison. Without a stored hash (unknown email) a dummy hash of the same cost is compared,
  * so the response time does not reveal whether the account exists. Always resolves to false in that case.

@@ -268,6 +268,20 @@ export class UsersBusinessService {
   }
 
   /**
+   * Replaces only the stored hash by a stronger hash of the same password (bcrypt cost upgrade on sign-in), inside the
+   * caller's transaction and over exactly expectedHash. password_changed_at and updated_at stay as they are, so access
+   * tokens and sessions remain valid. Returns false when no row was updated.
+   */
+  async upgradePasswordHash(manager: EntityManager, id: string, passwordHash: string, expectedHash: string): Promise<boolean> {
+    const rows: unknown[] = await manager.query(
+      "UPDATE [dbo].[vc_users] SET [password_hash] = @0 OUTPUT inserted.[id] " +
+      "WHERE [id] = @1 AND [deleted_at] IS NULL AND [is_active] = 1 AND [password_hash] COLLATE Latin1_General_100_BIN2 = @2",
+      [new MssqlParameter(passwordHash, "nvarchar", 255), uuidParam(id), new MssqlParameter(expectedHash, "nvarchar", 255)],
+    );
+    return rows?.length === 1;
+  }
+
+  /**
    * Soft-deletes the account and removes its reset tokens explicitly (no cascading FK). An active
    * employee profile (locked for the check) must be terminated or deleted first. While the account is the active
    * primary tutor of non-deleted animals the deletion is refused (409 with the number of animals in the message: transfer

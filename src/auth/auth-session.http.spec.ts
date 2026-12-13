@@ -4,7 +4,7 @@ import { JwtModule, JwtService } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 import { Test } from "@nestjs/testing";
 import { ThrottlerModule } from "@nestjs/throttler";
-import { hashSync } from "bcrypt";
+import { compareSync, getRounds, hashSync } from "bcrypt";
 import { createHash } from "crypto";
 import * as request from "supertest";
 import { DataSource, MssqlParameter } from "typeorm";
@@ -50,6 +50,12 @@ function fakeDatabase() {
       if (sql.startsWith("SELECT 1 AS [locked] FROM [dbo].[vc_users]")) return db.users.filter(u => u.id === p[0]).map(() => ({ locked: 1 }));
       if (sql.startsWith("SELECT [password_hash], [is_active] FROM [dbo].[vc_users] WITH (UPDLOCK, ROWLOCK)")) {
         return db.users.filter(u => u.id === p[0] && live(u)).map(u => ({ password_hash: u.passwordHash, is_active: u.isActive }));
+      }
+      if (sql.startsWith("UPDATE [dbo].[vc_users] SET [password_hash] = @0 OUTPUT")) {
+        const user = db.users.find(u => u.id === p[1] && live(u) && u.isActive && u.passwordHash === p[2]);
+        if (!user) return [];
+        user.passwordHash = p[0];
+        return [{ id: user.id }];
       }
       if (sql.startsWith("UPDATE [dbo].[vc_users] SET [password_hash] = @0")) {
         const user = db.users.find(u => u.id === p[2] && live(u) && u.isActive && (p[3] === undefined || u.passwordHash === p[3]));
@@ -98,7 +104,11 @@ function fakeDatabase() {
   };
   const dataSource = { manager, transaction: jest.fn(async (work: (m: unknown) => Promise<unknown>) => work(manager)) };
   const usersRepository = {
-    findOne: jest.fn(async ({ where }: any) => db.users.find(u => live(u) && Object.entries(where).every(([key, value]) => (u as any)[key] === value)) ?? null),
+    // A copy, like a row read from the database: later writes do not change what a caller already read.
+    findOne: jest.fn(async ({ where }: any) => {
+      const user = db.users.find(u => live(u) && Object.entries(where).every(([key, value]) => (u as any)[key] === value));
+      return user ? { ...user } : null;
+    }),
   };
   return { db, dataSource, usersRepository };
 }
@@ -326,6 +336,40 @@ describe("Auth v2 sessions over HTTP (in-memory database)", () => {
         await from("203.0.113.3", `${"x".repeat(20_000)}@x.pt`, "Wrong#Horse1").expect(400);
         expect(authRateLimitBucketCount()).toBe(before + 7);
       });
+    });
+  });
+
+  describe("bcrypt cost upgrade on sign-in", () => {
+    it("re-hashes an older lower-cost hash at cost 12 without touching password_changed_at or the sessions", async () => {
+      const changedAt = new Date("2026-01-01T00:00:00Z");
+      addUser({ passwordHash: hashSync(PASSWORD, 4), passwordChangedAt: changedAt });
+      const first = await login().expect(200);
+      expect(getRounds(fake.db.users[0].passwordHash)).toBe(12);
+      expect(compareSync(PASSWORD, fake.db.users[0].passwordHash)).toBe(true);
+      expect(fake.db.users[0].passwordChangedAt).toBe(changedAt);
+      // The session and access token issued in the same sign-in, and the following ones, keep working.
+      await me(first.body.result.accessToken).expect(200);
+      const upgraded = fake.db.users[0].passwordHash;
+      const second = await login().expect(200);
+      expect(fake.db.users[0].passwordHash).toBe(upgraded);
+      expect(fake.db.sessions.every(row => row.revokedAt === null)).toBe(true);
+      await refresh(tokenOf(first)).expect(200);
+      await me(second.body.result.accessToken).expect(200);
+    });
+
+    it("does not re-hash on a failed sign-in", async () => {
+      const legacy = hashSync(PASSWORD, 4);
+      addUser({ passwordHash: legacy });
+      await login("ana@x.pt", "Wrong#Horse1").expect(401);
+      expect(fake.db.users[0].passwordHash).toBe(legacy);
+    });
+
+    it("concurrent sign-ins of an older account all succeed while one of them upgrades the hash", async () => {
+      addUser({ passwordHash: hashSync(PASSWORD, 4) });
+      const results = await Promise.all([login(), login(), login()]);
+      expect(results.map(r => r.status)).toEqual([200, 200, 200]);
+      expect(getRounds(fake.db.users[0].passwordHash)).toBe(12);
+      expect(fake.db.sessions).toHaveLength(3);
     });
   });
 

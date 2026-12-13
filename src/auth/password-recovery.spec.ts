@@ -61,6 +61,11 @@ function fakeDatabase() {
         db.tokens.filter(t => t.userId === userId && t.usedAt === null).forEach(t => (t.usedAt = now));
         return undefined;
       }
+      if (sql.startsWith("SELECT [password_hash], [is_active] FROM [dbo].[vc_users] WITH (UPDLOCK, ROWLOCK) WHERE [id] = @0")) {
+        db.statements.push("lock-credentials");
+        const [id] = params as [string];
+        return db.users.filter(u => u.id === id && u.deletedAt === null).map(u => ({ password_hash: u.passwordHash, is_active: u.isActive }));
+      }
       if (sql.startsWith("UPDATE [dbo].[vc_users] SET [password_hash] = @0, [password_changed_at] = @1")) {
         db.statements.push("user");
         expect(sql).toContain("[deleted_at] IS NULL AND [is_active] = 1");
@@ -419,6 +424,19 @@ describe("Password recovery", () => {
       await expect(auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD, client)).rejects.toBeInstanceOf(UnauthorizedException);
       expect(fake.db.users[0]).toMatchObject({ passwordHash: "hash-set-by-reset", passwordChangedAt: null });
       expect(fake.db.sessions).toHaveLength(0);
+    });
+
+    it("applies over a concurrent sign-in that only upgraded the bcrypt cost of the same password", async () => {
+      addUser();
+      const original = fake.dataSource.transaction.getMockImplementation()!;
+      fake.dataSource.transaction.mockImplementationOnce(async (work: any) => {
+        fake.db.users[0] = { ...fake.db.users[0], passwordHash: hashSync("Old#12345", 5) };
+        return original(work);
+      });
+      await auth.changePassword("U-1", "Old#12345", PASSWORD, PASSWORD, client);
+      expect(compareSync(PASSWORD, fake.db.users[0].passwordHash)).toBe(true);
+      expect(fake.db.users[0].passwordChangedAt).toBeInstanceOf(Date);
+      expect(fake.db.sessions).toHaveLength(1);
     });
   });
 });

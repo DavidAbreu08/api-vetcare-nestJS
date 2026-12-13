@@ -15,7 +15,7 @@ import { RefreshTokenRevocation } from "./entities/refresh-token.entity";
 import { generateResetToken, hashResetToken } from "src/app/core/generated/generate-reset-token";
 import { PersistenceService } from "src/app/core/persistence/persistence.service";
 import { authConfig } from "./auth.config";
-import { hashPassword, verifyPassword } from "./password-policy";
+import { hashPassword, needsRehash, verifyPassword } from "./password-policy";
 import { recordLoginFailure } from "./guards/auth-rate-limit.guard";
 import { AuthRoleCode, AuthSessionDto, AuthUserDto } from "./dto/auth-session.dto";
 import { REFRESH_TOKEN_FORMAT } from "./refresh-cookie";
@@ -86,11 +86,19 @@ export class AuthService {
       throw unauthorized(AuthMessages.INVALID_CREDENTIALS);
     }
 
+    // Hashes from before auth v2 (cost < 12) are upgraded on a successful sign-in; computed outside the transaction.
+    const upgradedHash = needsRehash(user.passwordHash) ? await hashPassword(password) : null;
     const now = new Date();
     const created = await this.transaction(async manager => {
-      // Re-checked under the account lock: a password change, reset or deactivation that committed meanwhile wins.
+      // Re-checked under the account lock: a password change, reset or deactivation that committed meanwhile wins. A
+      // hash that changed is verified again, so a concurrent sign-in that only upgraded its cost does not fail this one.
       const current = await this.userService.lockCredentials(manager, user.id);
-      if (!current || !current.isActive || current.passwordHash !== user.passwordHash) return null;
+      if (!current || !current.isActive) return null;
+      if (current.passwordHash !== user.passwordHash && !(await verifyPassword(password, current.passwordHash))) return null;
+      // Same password, stronger hash: password_changed_at is kept and no session is revoked.
+      if (upgradedHash && current.passwordHash === user.passwordHash) {
+        await this.userService.upgradePasswordHash(manager, user.id, upgradedHash, user.passwordHash);
+      }
       return this.createSession(manager, user.id, randomUUID(), new Date(now.getTime() + authConfig().refreshTokenTtlDays * 86_400_000), now, client);
     });
     if (!created) throw unauthorized(AuthMessages.INVALID_CREDENTIALS);
@@ -211,7 +219,13 @@ export class AuthService {
     const created = await this.transaction(async manager => {
       // The UPDATE of vc_users takes the account row lock before the token tables are touched (users -> tokens). It
       // only applies over the hash the current password was verified against: a change or reset committed meanwhile wins.
-      if (!(await this.userService.setPasswordHash(manager, user.id, passwordHash, now, user.passwordHash))) throw unauthorized();
+      if (!(await this.userService.setPasswordHash(manager, user.id, passwordHash, now, user.passwordHash))) {
+        // The hash changed meanwhile. A sign-in may only have upgraded its bcrypt cost (same password): apply the change
+        // over the current hash when the current password still matches it, under the account lock.
+        const current = await this.userService.lockCredentials(manager, user.id);
+        const sameSecret = !!current && current.isActive && await verifyPassword(oldPassword, current.passwordHash);
+        if (!sameSecret || !(await this.userService.setPasswordHash(manager, user.id, passwordHash, now, current.passwordHash))) throw unauthorized();
+      }
       await this.resetTokenRepo.invalidatePending(manager, user.id, now);
       await this.refreshTokens.revokeAllForUser(manager, user.id, now, RefreshTokenRevocation.PASSWORD_CHANGED);
       return this.createSession(manager, user.id, randomUUID(), new Date(now.getTime() + authConfig().refreshTokenTtlDays * 86_400_000), now, client);
