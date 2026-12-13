@@ -14,14 +14,16 @@ import { corsOptions } from "./cors";
 import { authConfig } from "./auth/auth.config";
 
 async function bootstrap() {
+  // Client IP (req.ip) used by the auth and password recovery rate limits. TRUST_PROXY is the number of proxies in
+  // front of the API (default 0); any other value stops the startup before the app is created.
+  // TODO(deploy): when the API runs behind a proxy/load balancer/cloud (nginx, IIS ARR, Azure App Service,
+  // Cloudflare...), set TRUST_PROXY to the number of proxies in front (usually 1). Without it every user shares the
+  // proxy IP, so the per-IP rate limits block sign-in and password recovery for everyone.
+  // A proxy in production is likely: validate this on deploy.
+  const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   configureApiRouting(app);
-  // Client IP (req.ip) used by the password recovery rate limits; off unless TRUST_PROXY is set.
-  // TODO(deploy): when the API runs behind a proxy/load balancer/cloud (nginx, IIS ARR, Azure App Service,
-  // Cloudflare...), set TRUST_PROXY (usually 1, matching the number of proxies in front). Without it every user
-  // shares the proxy IP, so the per-IP rate limit of forgot/reset-password blocks password recovery for everyone.
-  // A proxy in production is likely: validate this on deploy.
-  app.set("trust proxy", parseTrustProxy(process.env.TRUST_PROXY));
+  app.set("trust proxy", trustProxy);
 
   app.use(express.static(join(__dirname, "..", "public")));
 
