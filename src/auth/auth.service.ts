@@ -16,6 +16,7 @@ import { generateResetToken, hashResetToken } from "src/app/core/generated/gener
 import { PersistenceService } from "src/app/core/persistence/persistence.service";
 import { authConfig } from "./auth.config";
 import { hashPassword, verifyPassword } from "./password-policy";
+import { recordLoginFailure } from "./guards/auth-rate-limit.guard";
 import { AuthRoleCode, AuthSessionDto, AuthUserDto } from "./dto/auth-session.dto";
 import { REFRESH_TOKEN_FORMAT } from "./refresh-cookie";
 
@@ -79,7 +80,11 @@ export class AuthService {
       ? await this.userService.findForAuthentication({ email: normalized })
       : null;
     const valid = await verifyPassword(password, user?.passwordHash);
-    if (!user || !valid || !user.isActive) throw unauthorized(AuthMessages.INVALID_CREDENTIALS);
+    if (!user || !valid || !user.isActive) {
+      // Counted for unknown emails too: the per-account 429 must not reveal which emails exist.
+      recordLoginFailure(email);
+      throw unauthorized(AuthMessages.INVALID_CREDENTIALS);
+    }
 
     const now = new Date();
     const created = await this.transaction(async manager => {

@@ -14,7 +14,11 @@ export type AuthConfig = {
   /** Validity of the "set your password" token of accounts created by staff (AUTH_WELCOME_TOKEN_TTL_HOURS, default 72). */
   welcomeTokenTtlHours: number;
   rateLimits: {
-    login: { perIpEmail: number; perIp: number; windowSeconds: number };
+    /**
+     * perIp and perIpEmail count every attempt in windowSeconds. failuresPerEmail counts only failed sign-ins of the
+     * normalized email from any IP in failureWindowSeconds; above it that email gets 429 until the window ends.
+     */
+    login: { perIpEmail: number; perIp: number; windowSeconds: number; failuresPerEmail: number; failureWindowSeconds: number };
     refresh: { perIp: number; windowSeconds: number };
     register: { perIp: number; windowSeconds: number };
     changePassword: { perUser: number; windowSeconds: number };
@@ -43,6 +47,8 @@ export function authConfig(): AuthConfig {
         perIpEmail: positiveInteger("AUTH_LOGIN_LIMIT_PER_IP_EMAIL", 10),
         perIp: positiveInteger("AUTH_LOGIN_LIMIT_PER_IP", 100),
         windowSeconds: positiveInteger("AUTH_LOGIN_WINDOW_SECONDS", 15 * 60),
+        failuresPerEmail: positiveInteger("AUTH_LOGIN_FAILURES_PER_EMAIL", 20),
+        failureWindowSeconds: positiveInteger("AUTH_LOGIN_FAILURE_WINDOW_SECONDS", 60 * 60),
       },
       refresh: {
         perIp: positiveInteger("AUTH_REFRESH_LIMIT_PER_IP", 60),

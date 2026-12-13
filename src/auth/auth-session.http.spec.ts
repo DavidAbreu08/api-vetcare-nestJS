@@ -23,6 +23,7 @@ import { RefreshTokenRepository } from "./repository/refresh-token.repository";
 import { ResetTokenEntityRepository } from "./repository/reset-token.repository";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 import { PASSWORD_POLICY } from "./password-policy";
+import { authConfig } from "./auth.config";
 
 type UserRow = { id: string; email: string; name: string; isActive: boolean; deletedAt: Date | null; passwordHash: string; passwordChangedAt: Date | null; profilePictureUrl: string | null };
 type SessionRow = {
@@ -242,6 +243,88 @@ describe("Auth v2 sessions over HTTP (in-memory database)", () => {
       // Over the per-IP limit: 429 for any email, and huge distinct emails create no new counters (no memory growth).
       for (let i = 0; i < 20; i++) await login(`${i}${"x".repeat(20_000)}@x.pt`).expect(429);
       expect(authRateLimitBucketCount()).toBe(before);
+    });
+
+    describe("per-account failed sign-in limit (R-32)", () => {
+      const from = (ip: string, email: string, password: string) =>
+        http().post("/api/vetcare/auth/login").set("X-Forwarded-For", ip).send({ email, password });
+
+      beforeAll(() => app.getHttpAdapter().getInstance().set("trust proxy", 1));
+      afterAll(() => app.getHttpAdapter().getInstance().set("trust proxy", 0));
+
+      it("defaults to 20 failures per hour, from any IP", () => {
+        expect(authConfig().rateLimits.login).toMatchObject({ failuresPerEmail: 20, failureWindowSeconds: 3600 });
+      });
+
+      it("answers 429 with Retry-After, even with the right password and from a new IP, once the email has too many failures", async () => {
+        process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "3";
+        addUser();
+        // Failures spread over IPs: neither the per-IP nor the per-IP + email limit is reached.
+        await from("203.0.113.1", "ana@x.pt", "Wrong#Horse1").expect(401);
+        await from("203.0.113.2", "ANA@x.pt", "Wrong#Horse1").expect(401);
+        await from("203.0.113.3", " ana@x.pt", "Wrong#Horse1").expect(401);
+        const limited = await from("198.51.100.9", "ana@x.pt", PASSWORD).expect(429);
+        expect(limited.body).toEqual({ status: 429, success: false, friendlyMessage: AuthMessages.TOO_MANY_REQUESTS, result: null, errorMetadata: "TOO_MANY_REQUESTS" });
+        expect(Number(limited.headers["retry-after"])).toBeGreaterThan(3500);
+        expect(Number(limited.headers["retry-after"])).toBeLessThanOrEqual(3600);
+        expect(fake.db.sessions).toHaveLength(0);
+        // Other accounts are not affected, and the account itself is not changed.
+        await from("198.51.100.9", "other@x.pt", PASSWORD).expect(401);
+        expect(fake.db.users[0]).toMatchObject({ isActive: true, passwordHash: expect.any(String) });
+      });
+
+      it("is temporary: the email can sign in again once the window has passed", async () => {
+        process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "1";
+        addUser();
+        const start = Date.now();
+        const clock = jest.spyOn(Date, "now").mockReturnValue(start);
+        try {
+          await from("203.0.113.1", "ana@x.pt", "Wrong#Horse1").expect(401);
+          await from("203.0.113.2", "ana@x.pt", PASSWORD).expect(429);
+          clock.mockReturnValue(start + 3600 * 1000 + 1);
+          await from("203.0.113.2", "ana@x.pt", PASSWORD).expect(200);
+        } finally {
+          clock.mockRestore();
+        }
+      });
+
+      it("a successful sign-in does not reset the failures counted from other IPs", async () => {
+        process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "3";
+        addUser();
+        await from("203.0.113.1", "ana@x.pt", "Wrong#Horse1").expect(401);
+        await from("203.0.113.1", "ana@x.pt", "Wrong#Horse1").expect(401);
+        await from("198.51.100.9", "ana@x.pt", PASSWORD).expect(200);
+        await from("203.0.113.2", "ana@x.pt", "Wrong#Horse1").expect(401);
+        await from("198.51.100.9", "ana@x.pt", PASSWORD).expect(429);
+      });
+
+      it("answers the same 429 for an unknown email as for an existing one (no enumeration)", async () => {
+        process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "2";
+        addUser();
+        for (const email of ["ana@x.pt", "nobody@x.pt"]) {
+          await from("203.0.113.1", email, "Wrong#Horse1").expect(401);
+          await from("203.0.113.2", email, "Wrong#Horse1").expect(401);
+        }
+        const existing = await from("198.51.100.9", "ana@x.pt", PASSWORD).expect(429);
+        const unknown = await from("198.51.100.9", "nobody@x.pt", PASSWORD).expect(429);
+        expect(unknown.body).toEqual(existing.body);
+        expect(Object.keys(unknown.headers).sort()).toEqual(Object.keys(existing.headers).sort());
+        expect(Math.abs(Number(unknown.headers["retry-after"]) - Number(existing.headers["retry-after"]))).toBeLessThanOrEqual(1);
+      });
+
+      it("keeps one counter per normalized email (hashed key) and none for requests rejected by validation", async () => {
+        process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "5";
+        const before = authRateLimitBucketCount();
+        await from("203.0.113.1", "ana@x.pt", "Wrong#Horse1").expect(401);
+        // ip, ip + email and the failure counter.
+        expect(authRateLimitBucketCount()).toBe(before + 3);
+        await from("203.0.113.2", "  ANA@X.PT ", "Wrong#Horse1").expect(401);
+        // A new IP and pair, but the same failure counter.
+        expect(authRateLimitBucketCount()).toBe(before + 5);
+        // A huge email is a 400 before the service: it counts per IP and pair (hashed), never as a failure.
+        await from("203.0.113.3", `${"x".repeat(20_000)}@x.pt`, "Wrong#Horse1").expect(400);
+        expect(authRateLimitBucketCount()).toBe(before + 7);
+      });
     });
   });
 

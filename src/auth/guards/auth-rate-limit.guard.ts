@@ -67,6 +67,36 @@ function emailKey(value: unknown): string {
   return createHash("sha256").update(typeof email === "string" ? email : "", "utf8").digest("base64url");
 }
 
+const failureKey = (email: unknown) => `login:failures:${emailKey(email)}`;
+
+/**
+ * Per-account slowdown (R-32): seconds left in the failed sign-in window of the normalized email when it already holds
+ * failuresPerEmail failures, else 0. Does not count. The window is fixed from the first failure: no permanent lock and
+ * nothing is written to the account. Unknown and existing emails are treated the same (no enumeration).
+ */
+export function loginFailureRetryAfter(email: unknown, now: number = Date.now()): number {
+  const bucket = buckets.get(failureKey(email));
+  if (!bucket || bucket.resetAt <= now) return 0;
+  if (bucket.count < authConfig().rateLimits.login.failuresPerEmail) return 0;
+  return Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+}
+
+/**
+ * Counts one failed sign-in of the normalized email, from any IP. A successful sign-in does not reset it (it would let
+ * one IP with the password clear the failures of the others). Keyed by the email hash, like the pair counters, and only
+ * reached by requests that passed the per-IP limits, so the map stays bounded.
+ */
+export function recordLoginFailure(email: unknown, now: number = Date.now()): void {
+  sweep(now);
+  const key = failureKey(email);
+  let bucket = buckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, resetAt: now + authConfig().rateLimits.login.failureWindowSeconds * 1000 };
+    buckets.set(key, bucket);
+  }
+  bucket.count++;
+}
+
 function rulesFor(scope: AuthRateLimitScope, req: Request): Rule[] {
   const limits = authConfig().rateLimits;
   const ip = req.ip ?? req.socket?.remoteAddress ?? "unknown";
@@ -99,7 +129,9 @@ export class AuthRateLimitGuard implements CanActivate {
     const scope = this.reflector.get<AuthRateLimitScope | undefined>(AUTH_RATE_LIMIT, context.getHandler());
     if (!scope) return true;
     const http = context.switchToHttp();
-    const retryAfter = hitRateLimits(rulesFor(scope, http.getRequest<Request>()));
+    const req = http.getRequest<Request>();
+    let retryAfter = hitRateLimits(rulesFor(scope, req));
+    if (!retryAfter && scope === "login") retryAfter = loginFailureRetryAfter((req.body as Record<string, unknown> | undefined)?.email);
     if (retryAfter > 0) {
       http.getResponse<Response>().setHeader("Retry-After", String(retryAfter));
       throw applicationError(ErrorMetadata.TOO_MANY_REQUESTS, AuthMessages.TOO_MANY_REQUESTS);

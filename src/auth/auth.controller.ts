@@ -56,7 +56,7 @@ export class AuthController {
   @ApiOkResponse({ type: AuthSessionDto, description: "Signed in.", headers: SET_REFRESH_COOKIE_HEADER })
   @ApiBadRequestResponse({ description: "VALIDATION_ERROR: email and password are required strings." })
   @ApiUnauthorizedResponse({ description: "Invalid email or password" })
-  @ApiTooManyRequestsWithRetryAfter("Sign-in limit exceeded (per IP and per IP + email).")
+  @ApiTooManyRequestsWithRetryAfter("Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP (same answer for unknown emails).")
   async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<AuthSessionDto> {
     return respond(res, await this.authService.login(body.email, body.password, clientContext(req)));
   }
