@@ -5,6 +5,7 @@ import { ApplicationException } from "../exceptions/application.exception";
 import { isApplicationError } from "../exceptions/application-error";
 import { HttpResponse } from "../interface/http-response.interface";
 import { PersistenceService } from "../persistence/persistence.service";
+import { translateBodyParserError } from "./body-parser-error";
 
 const INTERNAL_MESSAGE = "An internal error occurred. Please try again later.";
 
@@ -18,7 +19,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const error = this.persistence.translate(exception);
+    const error = translateBodyParserError(exception, host.switchToHttp().getRequest()) ?? this.persistence.translate(exception);
     const status = error instanceof HttpException ? error.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
     const payload = error instanceof HttpException ? error.getResponse() : undefined;
     const body = typeof payload === "object" && payload !== null ? payload as Record<string, unknown> : {};

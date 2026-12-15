@@ -106,6 +106,9 @@ describe("POST /users (public registration) over HTTP", () => {
     const urlencoded = await http().post("/api/vetcare/users").type("form").send({ name: "Ana", email: "ana@x.pt", password: PASSWORD }).expect(415);
     expect(urlencoded.body).toEqual({ status: 415, success: false, friendlyMessage: UNSUPPORTED_MEDIA_TYPE_MESSAGE, result: null, errorMetadata: "HTTP_ERROR" });
     await http().post("/api/vetcare/users").field("name", "Ana").field("email", "ana@x.pt").field("password", PASSWORD).expect(415);
+    // Over the parser's size limit: still 415 (R-34).
+    const oversized = await http().post("/api/vetcare/users").type("form").send(`name=${"x".repeat(110_000)}`).expect(415);
+    expect(oversized.body).toEqual(urlencoded.body);
     expect(rows).toHaveLength(0);
     // The 415s did not use the registration limit.
     await http().post("/api/vetcare/users").set("Content-Type", "application/json; charset=utf-8")

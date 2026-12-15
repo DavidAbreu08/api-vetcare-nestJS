@@ -13,7 +13,7 @@ describe("GlobalExceptionFilter", () => {
   let headersSent: jest.Mock;
   let filter: GlobalExceptionFilter;
   let log: jest.SpyInstance;
-  const host = { switchToHttp: () => ({ getResponse: () => rawResponse }) } as ArgumentsHost;
+  const host = { switchToHttp: () => ({ getRequest: () => ({ route: {} }), getResponse: () => rawResponse }) } as ArgumentsHost;
 
   beforeEach(() => {
     reply = jest.fn();
@@ -65,6 +65,16 @@ describe("GlobalExceptionFilter", () => {
     expect(JSON.stringify(reply.mock.calls)).not.toContain("secret");
     expect(log).toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+  });
+
+  it.each([
+    { status: 400 }, { status: 404, expose: true }, { status: 413, type: "other" },
+    { status: 418, type: "entity.too.large" }, { status: 400, code: "ECONNRESET" }, { status: 500, type: "stream.not.readable" },
+  ])("keeps 500 for an error before routing that is not a known body-parser client error (%j)", fields => {
+    const beforeRouting = { switchToHttp: () => ({ getRequest: () => ({ headers: {}, originalUrl: "/" }), getResponse: () => rawResponse }) } as unknown as ArgumentsHost;
+    filter.catch(Object.assign(new Error("secret"), fields), beforeRouting);
+    expect(reply.mock.calls[0][1]).toMatchObject({ status: 500, errorMetadata: ErrorMetadata.INTERNAL_ERROR });
+    expect(JSON.stringify(reply.mock.calls)).not.toContain("secret");
   });
 
   it("allows explicitly public application messages for 5xx failures", () => {
