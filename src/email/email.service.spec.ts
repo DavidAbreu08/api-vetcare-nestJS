@@ -1,6 +1,6 @@
 import { HttpException, Logger } from "@nestjs/common";
 import { ErrorMetadata } from "../app/core/enums/error-metadata.enum";
-import { EmailService } from "./email.service";
+import { EmailService, WELCOME_EMAIL_DEADLINE_MS } from "./email.service";
 
 describe("EmailService error translation", () => {
   beforeEach(() => jest.spyOn(Logger.prototype, "error").mockImplementation());
@@ -31,6 +31,14 @@ describe("EmailService error translation", () => {
       expect(failure.cause).toBe(cause);
       expect(JSON.stringify(failure.getResponse())).not.toContain("private SMTP detail");
     }
+  });
+});
+
+describe("EmailService SMTP limits", () => {
+  it("connects with finite timeouts, and the welcome deadline stays below the 15 s request timeout of the mssql driver", () => {
+    const { transporter } = new EmailService() as unknown as { transporter: { options: Record<string, unknown> } };
+    expect(transporter.options).toMatchObject({ service: "gmail", dnsTimeout: 5_000, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 });
+    expect(WELCOME_EMAIL_DEADLINE_MS).toBeLessThan(15_000);
   });
 });
 

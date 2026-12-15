@@ -160,7 +160,8 @@ export class EmployeesBusinessService {
   /**
    * Creates the profile (and optionally its account) in one transaction. The role in EMPLOYEE_ROLE_ID is
    * granted only when the created profile is active; a profile created already terminated gets no role
-   * (a new account is then created without roles).
+   * (a new account is then created without roles). The welcome email of a new account is the last step before the
+   * commit: a failed send (503) rolls everything back, so the same request can be retried. With `userId` no email is sent.
    */
   async create(dto: CreateEmployeeDto, actor: Actor) {
     if (!!dto.userId === !!dto.user) throw applicationError(ErrorMetadata.INVALID_VALUE, EmployeeMessage.UserSource);
@@ -168,7 +169,7 @@ export class EmployeesBusinessService {
     this.assertDates(attributes.hireDate, attributes.terminationDate);
     this.applyAvailabilityRule(attributes, dto.isAvailableForBookings);
     const active = isEmploymentActive(attributes.terminationDate);
-    const created = await this.transaction(async manager => {
+    const createdId = await this.transaction(async manager => {
       let user: UsersEntity | null;
       let resetToken: string | null = null;
       if (dto.user) {
@@ -182,10 +183,10 @@ export class EmployeesBusinessService {
       }
       const employee = await manager.save(manager.create(EmployeeEntity, { ...attributes, userId: user.id }));
       await this.replaceJobTitles(manager, employee.id, dto.jobTitleIds ?? []);
-      return { id: employee.id, email: user.email, resetToken };
+      if (resetToken) await this.emailService.sendEmployeeWelcomeEmail(user.email, resetToken);
+      return employee.id;
     });
-    if (created.resetToken) await this.emailService.sendEmployeeWelcomeEmail(created.email, created.resetToken);
-    return serializeEmployee(await this.load(created.id));
+    return serializeEmployee(await this.load(createdId));
   }
 
   /**

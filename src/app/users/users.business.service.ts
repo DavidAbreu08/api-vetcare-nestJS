@@ -189,8 +189,11 @@ export class UsersBusinessService {
   }
 
   async createClient(data: CreateClientDto, actor: Actor | null) {
-    const { user, resetToken } = await this.transaction(manager => this.createAccount(manager, data, [SystemRole.CLIENT], actor?.id ?? null));
-    await this.emailService.sendClientWelcomeEmail(user.email, resetToken!);
+    await this.transaction(async manager => {
+      const { user, resetToken } = await this.createAccount(manager, data, [SystemRole.CLIENT], actor?.id ?? null);
+      // Last step before the commit: a failed send (503) rolls the account back. See EmailService.sendWelcomeEmail.
+      await this.emailService.sendClientWelcomeEmail(user.email, resetToken!);
+    });
     return null;
   }
 
@@ -233,6 +236,12 @@ export class UsersBusinessService {
       [uuidParam(id)],
     );
     return rows?.length === 1;
+  }
+
+  /** Stored email of the account, read in the caller's transaction; null when the row does not exist. */
+  async accountEmail(manager: EntityManager, id: string): Promise<string | null> {
+    const rows: { email: string }[] = await manager.query("SELECT [email] FROM [dbo].[vc_users] WHERE [id] = @0", [uuidParam(id)]);
+    return rows?.[0]?.email ?? null;
   }
 
   /**

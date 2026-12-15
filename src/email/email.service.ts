@@ -5,6 +5,16 @@ import { applicationError } from "../app/core/exceptions/application-error";
 import { ErrorMetadata } from "../app/core/enums/error-metadata.enum";
 import { authConfig } from "../auth/auth.config";
 
+/** SMTP limits (nodemailer defaults are 2 min to connect and 10 min of socket inactivity). */
+export const SMTP_TIMEOUTS = { dnsTimeout: 5_000, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 } as const;
+
+/**
+ * Longest wait for a whole welcome email, which is sent inside the transaction that creates the account and so holds
+ * its locks and connection. The SMTP timeouts above apply per step; this caps their sum, below the 15 s request timeout
+ * of the mssql driver, so a request waiting for the same email or NIF gets its answer instead of a timeout.
+ */
+export const WELCOME_EMAIL_DEADLINE_MS = 12_000;
+
 const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
 /** Every user-provided or variable value interpolated into an HTML email goes through this (names, reasons, links). */
@@ -19,6 +29,7 @@ export class EmailService {
   // Create a transporter object using the default SMTP transport
   private readonly transporter = nodemailer.createTransport({
     service: "gmail", // For Gmail, you can change this for other services like Outlook, etc.
+    ...SMTP_TIMEOUTS,
     auth: {
       user: process.env.EMAIL_USER, // Your email address (e.g., example@gmail.com)
       pass: process.env.EMAIL_PASSWORD, // Your email password or App Password
@@ -219,6 +230,24 @@ export class EmailService {
     }
   }
 
+  /**
+   * Sends a welcome email within WELCOME_EMAIL_DEADLINE_MS. Callers send it as the last step of the transaction that
+   * creates the account, so a failure leaves nothing behind. The opposite is not covered: when the commit fails after
+   * the send, or the server accepts the message after the deadline, the recipient gets a link whose token does not
+   * exist (400 on reset-password); repeating the request creates the account and sends a working link.
+   */
+  private async sendWelcomeEmail(mailOptions: { from?: string; to: string; subject: string; html: string }): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("Welcome email deadline exceeded")), WELCOME_EMAIL_DEADLINE_MS);
+    });
+    try {
+      await Promise.race([this.transporter.sendMail(mailOptions), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async sendEmployeeWelcomeEmail(to: string, resetToken: string) {
     const resetLink = `${process.env.FRONTEND_URL}/auth/reset-password?token=${resetToken}`;
 
@@ -230,7 +259,7 @@ export class EmailService {
     };
 
     try {
-      await this.transporter.sendMail(mailOptions);
+      await this.sendWelcomeEmail(mailOptions);
       this.logger.log(EmailMessages.EMPLOYEE_WELCOME_SENT);
     } catch (cause: unknown) {
       this.logger.error(EmailMessages.EMPLOYEE_WELCOME_SEND_ERROR);
@@ -249,7 +278,7 @@ export class EmailService {
     };
 
     try {
-      await this.transporter.sendMail(mailOptions);
+      await this.sendWelcomeEmail(mailOptions);
       this.logger.log(EmailMessages.CLIENT_WELCOME_SENT);
     } catch (cause: unknown) {
       this.logger.error(EmailMessages.CLIENT_WELCOME_SEND_ERROR);
