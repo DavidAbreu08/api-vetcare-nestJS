@@ -73,6 +73,6 @@ export function JsonBodyOnly() {
     (target: object, _key?: string | symbol, descriptor?: PropertyDescriptor) => {
       jsonOnlyRoutes.push(descriptor ? { controller: target.constructor, handler: descriptor.value as object } : { controller: target });
     },
-    ApiResponse({ status: HttpStatus.UNSUPPORTED_MEDIA_TYPE, description: "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted." }),
+    ApiResponse({ status: HttpStatus.UNSUPPORTED_MEDIA_TYPE, description: "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted." }),
   );
 }

@@ -1,4 +1,4 @@
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiOkResponse } from "@nestjs/swagger";
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { Actor } from "../core/authorization";
@@ -8,6 +8,8 @@ import { SystemRole } from "../core/enums/system-role.enum";
 import { RolesGuard } from "../core/guards/roles/roles.guard";
 import { ClinicalVisitService } from "./clinical-visit.service";
 import { CompleteClinicalVisitDto, CreateClinicalVisitDto, ListClinicalVisitsQueryDto, UpdateClinicalVisitDto, VoidClinicalVisitDto } from "./dto/clinical-visit.dto";
+import { ApiErrors, ApiErrorText } from "../core/openapi/api-errors";
+import { ClinicalVisitResponseDto } from "./dto/clinical-visit-response.dto";
 
 /** Reads are scoped per caller by the business service; there is no DELETE (visits are never removed). */
 @Controller("clinical-visits")
@@ -18,6 +20,8 @@ export class ClinicalVisitController {
   constructor(private readonly service: ClinicalVisitService) {}
 
   @Get()
+  @ApiOkResponse({ type: ClinicalVisitResponseDto, isArray: true, description: "Visits visible to the caller, most recent first (startedAt, then id, descending)." })
+  @ApiErrors({ VALIDATION_ERROR: ApiErrorText.INVALID_INPUT })
   @ApiOperation({ summary: "List clinical visits", description: "The service checks clinical responsibility and animal ownership. Clinical changes require an authorized employee or administrator." })
   @Roles(SystemRole.ADMIN, SystemRole.EMPLOYEE, SystemRole.CLIENT)
   list(@Query() query: ListClinicalVisitsQueryDto, @CurrentUser() actor: Actor) { return this.service.list(query, actor); }

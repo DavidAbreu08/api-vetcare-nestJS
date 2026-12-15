@@ -16,6 +16,7 @@ componente:
     migrar_bd: npm run db:migrate
     migracoes_estado: npm run db:migrations:show
     seed_admin: npm run db:seed:admin
+    seed_dev: npm run db:seed:dev   # local development database only
     openapi: npm run docs:openapi   # writes docs/public/openapi.json without a database; also served at /docs-json
 contratos:
   fornece:
@@ -23,5 +24,5 @@ contratos:
       tipo: openapi
       caminho: docs/public/openapi.json   # JSON: js-yaml is not a declared dependency
       runtime: /docs-json
-      versao: 0.0.1
+      versao: 0.1.0
   consome: []

@@ -1,5 +1,5 @@
 import {
-  ApiTags, ApiOperation, ApiBearerAuth, ApiUnauthorizedResponse, ApiBadRequestResponse, ApiResponse,
+  ApiTags, ApiOperation, ApiBearerAuth, ApiUnauthorizedResponse, ApiResponse,
   ApiOkResponse, ApiNoContentResponse, ApiCookieAuth, ApiHeader, ApiAcceptedResponse,
 } from "@nestjs/swagger";
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put, Req, Res, UseGuards } from "@nestjs/common";
@@ -15,6 +15,7 @@ import { ResponseMessage } from "src/app/core/decorators/response-message.decora
 import { CurrentUser } from "src/app/core/decorators/current-user.decorator";
 import { applicationError } from "src/app/core/exceptions/application-error";
 import { ErrorMetadata } from "src/app/core/enums/error-metadata.enum";
+import { ApiErrors } from "src/app/core/openapi/api-errors";
 import { AuthMessages } from "./auth.messages";
 import { CurrentUser as AuthenticatedUser } from "./types/current-user";
 import { PASSWORD_POLICY } from "./password-policy";
@@ -57,9 +58,9 @@ export class AuthController {
   @ApiOperation({ summary: "Sign in", description: "Public. Returns the access token in the body and sets the refresh cookie. The 401 message is the same for an unknown email, a wrong password and an inactive account." })
   @ResponseMessage(AuthMessages.SIGNED_IN)
   @ApiOkResponse({ type: AuthSessionDto, description: "Signed in.", headers: SET_REFRESH_COOKIE_HEADER })
-  @ApiBadRequestResponse({ description: "VALIDATION_ERROR: email and password are required strings." })
+  @ApiErrors({ VALIDATION_ERROR: "email and password are required strings." })
   @ApiUnauthorizedResponse({ description: "Invalid email or password" })
-  @ApiTooManyRequestsWithRetryAfter("Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP (same answer for unknown emails).")
+  @ApiTooManyRequestsWithRetryAfter("Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP, sign-ins in progress included (same answer for unknown emails).")
   async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<AuthSessionDto> {
     return respond(res, await withLoginAttempt(body.email, res, recordFailure =>
       this.authService.login(body.email, body.password, clientContext(req), recordFailure)));
@@ -138,7 +139,7 @@ export class AuthController {
   @ApiBearerAuth("bearer")
   @ResponseMessage(AuthMessages.PASSWORD_CHANGED)
   @ApiOkResponse({ type: AuthSessionDto, description: "Password changed; new session.", headers: SET_REFRESH_COOKIE_HEADER })
-  @ApiBadRequestResponse({ description: "VALIDATION_ERROR (password policy) or INVALID_VALUE (wrong current password, confirmation mismatch, new password equal to the current one)." })
+  @ApiErrors({ VALIDATION_ERROR: "Missing fields or password policy.", INVALID_VALUE: "Wrong current password, confirmation mismatch, or new password equal to the current one." })
   @ApiUnauthorizedResponse({ description: "Missing, invalid or expired access token, or revoked session." })
   @ApiTooManyRequestsWithRetryAfter("Password change limit exceeded (per account).")
   async changePassword(
@@ -157,7 +158,7 @@ export class AuthController {
   @ApiAcceptedResponse({ description: "Request accepted; password recovery is processed in the background.", schema: { type: "object", nullable: true, example: null } })
   @ApiOperation({ summary: "Request password recovery", description: "Public operation with per-IP rate limiting. The generic response does not reveal whether the account exists; email delivery is asynchronous." })
   @ResponseMessage(AuthMessages.PASSWORD_RESET_REQUESTED)
-  @ApiBadRequestResponse({ description: "A valid email is required." })
+  @ApiErrors({ VALIDATION_ERROR: "A valid email is required." })
   @ApiTooManyRequestsWithRetryAfter("Per-IP password recovery request limit exceeded.")
   async forgotPassword(@Body() forgotPassword: ForgotPasswordDto) {
     return await this.authService.forgotPassword(forgotPassword.email);
@@ -169,7 +170,7 @@ export class AuthController {
   @ApiResponse({ status: HttpStatus.OK, description: "Password set; every session of the account is revoked (sign in again). result is null.", schema: { type: "object", nullable: true, example: null } })
   @ApiOperation({ summary: "Reset password", description: "Public operation with per-IP rate limiting. Requires a valid single-use token (recovery email or the welcome email of accounts created by staff) and a new password meeting the policy." })
   @ResponseMessage(AuthMessages.PASSWORD_RESET)
-  @ApiBadRequestResponse({ description: "Invalid, expired or already used token, password policy or confirmation mismatch." })
+  @ApiErrors({ VALIDATION_ERROR: "Malformed token or password policy.", INVALID_VALUE: "Invalid, expired or already used token, or confirmation mismatch." })
   @ApiTooManyRequestsWithRetryAfter("Per-IP password recovery attempt limit exceeded.")
   async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
     return this.authService.resetPassword(

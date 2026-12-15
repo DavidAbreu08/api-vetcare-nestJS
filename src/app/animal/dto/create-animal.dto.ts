@@ -51,7 +51,7 @@ export class CreateAnimalDto {
   @IsString()
   imageUrl?: string | null;
 
-  @ApiPropertyOptional({ description: "Sex description; required unless legacy gender is supplied", example: "Female", maxLength: 255 })
+  @ApiPropertyOptional({ description: "Sex, free text stored and returned as sent (no list of accepted values); required unless legacy gender is supplied", example: "Fêmea", maxLength: 255 })
   @ValidateIf(dto => dto.gender == null || dto.sex != null)
   @IsString()
   @IsNotEmpty()

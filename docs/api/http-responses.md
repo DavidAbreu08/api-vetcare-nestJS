@@ -57,6 +57,16 @@ SQL Server errors with a fixed translation, besides the duplicate, reference and
 
 Msg 3616 can follow a trigger THROW (the migration notes that it may appear), and mssql reports the error before it in `precedingErrors`. The translator therefore classifies the error before 3616: a trigger THROW (51104 to 51107) keeps its own 409 above. A 3616 with no numbered error before it is returned as 500 with `INTERNAL_ERROR` and the generic message "The database could not complete the operation".
 
+## Unreadable request bodies
+
+Express parses the body before routing, so its errors reach the global filter without a guard having run. `translateBodyParserError` (`src/app/core/filters/body-parser-error.ts`) recognises only known body-parser and decompression errors of requests that have not matched a route: unsupported charset or `Content-Encoding` is 415, a body over the limit 413, a malformed or truncated body 400, with fixed messages that never quote the body. Anything else stays 500.
+
+Routes declared with `@JsonBodyOnly()` (`src/app/core/guards/json-body/json-body.guard.ts`: `/auth/*` and `POST /users`) answer 415 `HTTP_ERROR` to a body that is not `application/json`, also when the parser refuses it first (for example an oversized form). Requests without a body pass.
+
+## Documenting errors
+
+Declare the errors of an operation with `@ApiErrors({ CATEGORY: "description" })` (`src/app/core/openapi/api-errors.ts`), all in one call: it derives the status from the category and gives each one an example. A response declared only with a description gets an example guessed from the status (400 `INVALID_VALUE`, 409 `CONFLICT`), which is wrong for `VALIDATION_ERROR`, `ALREADY_EXISTS` and `IN_USE`.
+
 ## Successful responses
 
 Services return data and the interceptor places it in `result`. The default message is `Operation completed successfully.`. To provide a specific message:

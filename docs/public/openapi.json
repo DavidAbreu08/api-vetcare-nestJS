@@ -2518,41 +2518,41 @@
             }
           },
           "400": {
-            "description": "VALIDATION_ERROR: invalid fields or password policy.",
+            "description": "VALIDATION_ERROR: Invalid fields or password policy.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 400,
-                  "friendlyMessage": "VALIDATION_ERROR: invalid fields or password policy.",
+                  "friendlyMessage": "Invalid fields or password policy.",
                   "success": false,
                   "result": null,
-                  "errorMetadata": "INVALID_VALUE"
+                  "errorMetadata": "VALIDATION_ERROR"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
           },
           "409": {
-            "description": "ALREADY_EXISTS: the email or NIF is already in use.",
+            "description": "ALREADY_EXISTS: The email or NIF is already in use.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 409,
-                  "friendlyMessage": "ALREADY_EXISTS: the email or NIF is already in use.",
+                  "friendlyMessage": "The email or NIF is already in use.",
                   "success": false,
                   "result": null,
-                  "errorMetadata": "CONFLICT"
+                  "errorMetadata": "ALREADY_EXISTS"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2560,7 +2560,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -3327,15 +3327,15 @@
             "description": "VALIDATION_ERROR: email and password are required strings.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 400,
-                  "friendlyMessage": "VALIDATION_ERROR: email and password are required strings.",
+                  "friendlyMessage": "email and password are required strings.",
                   "success": false,
                   "result": null,
-                  "errorMetadata": "INVALID_VALUE"
+                  "errorMetadata": "VALIDATION_ERROR"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -3358,7 +3358,7 @@
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3366,7 +3366,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -3375,7 +3375,7 @@
             }
           },
           "429": {
-            "description": "Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP (same answer for unknown emails).",
+            "description": "Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP, sign-ins in progress included (same answer for unknown emails).",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying.",
@@ -3392,7 +3392,7 @@
                 },
                 "example": {
                   "status": 429,
-                  "friendlyMessage": "Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP (same answer for unknown emails).",
+                  "friendlyMessage": "Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP, sign-ins in progress included (same answer for unknown emails).",
                   "success": false,
                   "result": null,
                   "errorMetadata": "TOO_MANY_REQUESTS"
@@ -3522,7 +3522,7 @@
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3530,7 +3530,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -3641,7 +3641,7 @@
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3649,7 +3649,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -3738,7 +3738,7 @@
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3746,7 +3746,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -3851,7 +3851,7 @@
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3859,7 +3859,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -3931,7 +3931,7 @@
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3939,7 +3939,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -4024,18 +4024,33 @@
             }
           },
           "400": {
-            "description": "VALIDATION_ERROR (password policy) or INVALID_VALUE (wrong current password, confirmation mismatch, new password equal to the current one).",
+            "description": "VALIDATION_ERROR: Missing fields or password policy. INVALID_VALUE: Wrong current password, confirmation mismatch, or new password equal to the current one.",
             "content": {
               "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Missing fields or password policy.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Missing fields or password policy.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "Wrong current password, confirmation mismatch, or new password equal to the current one.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Wrong current password, confirmation mismatch, or new password equal to the current one.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/HttpErrorResponse"
-                },
-                "example": {
-                  "status": 400,
-                  "friendlyMessage": "VALIDATION_ERROR (password policy) or INVALID_VALUE (wrong current password, confirmation mismatch, new password equal to the current one).",
-                  "success": false,
-                  "result": null,
-                  "errorMetadata": "INVALID_VALUE"
                 }
               }
             }
@@ -4075,7 +4090,7 @@
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4083,7 +4098,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -4193,24 +4208,24 @@
             }
           },
           "400": {
-            "description": "A valid email is required.",
+            "description": "VALIDATION_ERROR: A valid email is required.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 400,
                   "friendlyMessage": "A valid email is required.",
                   "success": false,
                   "result": null,
-                  "errorMetadata": "INVALID_VALUE"
+                  "errorMetadata": "VALIDATION_ERROR"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4218,7 +4233,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -4323,24 +4338,39 @@
             }
           },
           "400": {
-            "description": "Invalid, expired or already used token, password policy or confirmation mismatch.",
+            "description": "VALIDATION_ERROR: Malformed token or password policy. INVALID_VALUE: Invalid, expired or already used token, or confirmation mismatch.",
             "content": {
               "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Malformed token or password policy.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Malformed token or password policy.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "Invalid, expired or already used token, or confirmation mismatch.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid, expired or already used token, or confirmation mismatch.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/HttpErrorResponse"
-                },
-                "example": {
-                  "status": 400,
-                  "friendlyMessage": "Invalid, expired or already used token, password policy or confirmation mismatch.",
-                  "success": false,
-                  "result": null,
-                  "errorMetadata": "INVALID_VALUE"
                 }
               }
             }
           },
           "415": {
-            "description": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+            "description": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4348,7 +4378,7 @@
                 },
                 "example": {
                   "status": 415,
-                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json (charset allowed). Requests without a body are accepted.",
+                  "friendlyMessage": "HTTP_ERROR: the request has a body that is not application/json, or JSON in an unsupported charset or Content-Encoding. Requests without a body are accepted.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "HTTP_ERROR"
@@ -4458,17 +4488,49 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Animals visible to the caller, ordered by name, then id.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AnimalResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "VALIDATION_ERROR"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4491,18 +4553,18 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: A client asked for the animals of another ownerId.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "A client asked for the animals of another ownerId.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4551,17 +4613,61 @@
         },
         "responses": {
           "201": {
-            "description": "",
+            "description": "Animal created.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/AnimalResponseDto"
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 201,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
                   "result": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: Unknown species or breed, breed of another species, conflicting aliases, future birth date, or an owner that is not an active client.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "Unknown species or breed, breed of another species, conflicting aliases, future birth date, or an owner that is not an active client.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Unknown species or breed, breed of another species, conflicting aliases, future birth date, or an owner that is not an active client.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4584,18 +4690,35 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: A client tried to register an animal for another owner.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "A client tried to register an animal for another owner.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 409,
+                  "friendlyMessage": "The operation conflicted with a concurrent change; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "CONFLICT"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4636,17 +4759,32 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Every animal, not paginated and in no guaranteed order.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AnimalResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": []
                 }
               }
             }
@@ -4669,18 +4807,18 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: Administrators only.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "Administrators only.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4732,17 +4870,49 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Animals of which the account is an active tutor, ordered by name, then id. Not paginated.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AnimalResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_VALUE: The id is not a UUID or is not an active client account.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "The id is not a UUID or is not an active client account.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INVALID_VALUE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4765,18 +4935,18 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: The caller is neither staff nor that account.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "The caller is neither staff nor that account.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4838,17 +5008,61 @@
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "Animal approved.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/AnimalResponseDto"
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
                   "result": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: The id in the path is not a UUID.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "The id in the path is not a UUID.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "The id in the path is not a UUID.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4871,18 +5085,52 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: The caller is neither an administrator nor a veterinarian who may approve this animal.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "The caller is neither an administrator nor a veterinarian who may approve this animal.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Animal not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Animal not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: The species or breed is no longer the reviewed one. The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 409,
+                  "friendlyMessage": "The species or breed is no longer the reviewed one. The operation conflicted with a concurrent change; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "CONFLICT"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4934,17 +5182,46 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Animal.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/AnimalResponseDto"
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
                   "result": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_VALUE: The id in the path is not a UUID.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "The id in the path is not a UUID.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INVALID_VALUE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -4967,18 +5244,35 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: The caller cannot access this animal.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "The caller cannot access this animal.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Animal not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Animal not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -5038,17 +5332,61 @@
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "Animal updated.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/AnimalResponseDto"
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
                   "result": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: Invalid path id, unknown species or breed, conflicting aliases, null in a required field, future birth date or invalid owner.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "Invalid path id, unknown species or breed, conflicting aliases, null in a required field, future birth date or invalid owner.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid path id, unknown species or breed, conflicting aliases, null in a required field, future birth date or invalid owner.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -5071,18 +5409,67 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: The caller cannot edit this animal, or is not an administrator and tried to change the owner.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "The caller cannot edit this animal, or is not an administrator and tried to change the owner.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Animal not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Animal not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IN_USE: The primary tutor cannot change while the animal has open reservations. CONFLICT: The tutors changed meanwhile. The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "IN_USE": {
+                    "summary": "The primary tutor cannot change while the animal has open reservations.",
+                    "value": {
+                      "status": 409,
+                      "friendlyMessage": "The primary tutor cannot change while the animal has open reservations.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "IN_USE"
+                    }
+                  },
+                  "CONFLICT": {
+                    "summary": "The tutors changed meanwhile. The operation conflicted with a concurrent change; retry.",
+                    "value": {
+                      "status": 409,
+                      "friendlyMessage": "The tutors changed meanwhile. The operation conflicted with a concurrent change; retry.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "CONFLICT"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -5131,18 +5518,19 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "",
+          "400": {
+            "description": "INVALID_VALUE: The id in the path is not a UUID.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
-                },
                 "example": {
-                  "status": 200,
-                  "friendlyMessage": "Operation completed successfully.",
-                  "success": true,
-                  "result": {}
+                  "status": 400,
+                  "friendlyMessage": "The id in the path is not a UUID.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INVALID_VALUE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -5165,18 +5553,67 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: Administrators only.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "Administrators only.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Animal not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Animal not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IN_USE: The animal has open reservations or clinical visits. CONFLICT: The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "IN_USE": {
+                    "summary": "The animal has open reservations or clinical visits.",
+                    "value": {
+                      "status": 409,
+                      "friendlyMessage": "The animal has open reservations or clinical visits.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "IN_USE"
+                    }
+                  },
+                  "CONFLICT": {
+                    "summary": "The operation conflicted with a concurrent change; retry.",
+                    "value": {
+                      "status": 409,
+                      "friendlyMessage": "The operation conflicted with a concurrent change; retry.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "CONFLICT"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -5241,17 +5678,49 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Species ordered by name, then id.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/SpeciesResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "VALIDATION_ERROR"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -5730,17 +6199,49 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Breeds ordered by name, then id.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/BreedResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "VALIDATION_ERROR"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -6237,17 +6738,49 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Measurements, most recently created first (createdAt, then id, descending).",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/MeasurementResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "VALIDATION_ERROR"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -6270,18 +6803,35 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: The caller cannot access this animal.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "The caller cannot access this animal.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Animal not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Animal not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -7264,17 +7814,49 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Visits visible to the caller, most recent first (startedAt, then id, descending).",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ClinicalVisitResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "VALIDATION_ERROR"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -8303,7 +8885,7 @@
     },
     "/api/vetcare/reservations": {
       "get": {
-        "description": "Reads are scoped to the client or assigned employee; administrators can read all reservations. Actions enforce reservation state and user permissions. The createdBy filter only narrows that scope (non-administrators: their own id only); creating a reservation for a client grants no read access.",
+        "description": "Reads are scoped to the client or assigned employee; administrators can read all reservations. Actions enforce reservation state and user permissions. The createdBy filter only narrows that scope (non-administrators: their own id only); creating a reservation for a client grants no read access. The order is fixed (startAt ascending): use from/to to read recent or upcoming reservations without paging through the older ones.",
         "operationId": "ReservationController_list",
         "parameters": [
           {
@@ -8404,7 +8986,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Reservations visible to the caller, projected per caller.",
+            "description": "Reservations visible to the caller, projected per caller, ordered by startAt, then id, ascending (oldest first).",
             "content": {
               "application/json": {
                 "schema": {
@@ -8430,6 +9012,38 @@
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
                   "result": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: from or to is not a valid instant.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "from or to is not a valid instant.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "from or to is not a valid instant.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -8539,6 +9153,38 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: Start in the past, outside clinic hours, endAt that does not match the service duration, client who is not a tutor of the animal, or (administrators) an employee who is invalid or not qualified.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "Start in the past, outside clinic hours, endAt that does not match the service duration, client who is not a tutor of the animal, or (administrators) an employee who is invalid or not qualified.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Start in the past, outside clinic hours, endAt that does not match the service duration, client who is not a tutor of the animal, or (administrators) an employee who is invalid or not qualified.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required or invalid session.",
             "content": {
@@ -8557,18 +9203,52 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: Only administrators may send employeeId.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "Only administrators may send employeeId.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Animal, client or service not found (inactive services are not found for non-administrators).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Animal, client or service not found (inactive services are not found for non-administrators).",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: The clinic is closed in that period, the animal, client or tutorship is no longer available, or (administrators) the service is inactive or the employee sent in employeeId is busy or outside their schedule. A time already taken by another booking is NOT a conflict without employeeId: the reservation is created as PENDING. The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 409,
+                  "friendlyMessage": "The clinic is closed in that period, the animal, client or tutorship is no longer available, or (administrators) the service is inactive or the employee sent in employeeId is busy or outside their schedule. A time already taken by another booking is NOT a conflict without employeeId: the reservation is created as PENDING. The operation conflicted with a concurrent change; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "CONFLICT"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -8586,6 +9266,23 @@
                   "success": false,
                   "result": null,
                   "errorMetadata": "INTERNAL_ERROR"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: The scheduling lock could not be obtained; retry (administrators, with employeeId).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 503,
+                  "friendlyMessage": "The scheduling lock could not be obtained; retry (administrators, with employeeId).",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "SERVICE_UNAVAILABLE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -8647,6 +9344,23 @@
               }
             }
           },
+          "400": {
+            "description": "INVALID_VALUE: The id in the path is not a UUID.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "The id in the path is not a UUID.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "INVALID_VALUE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required or invalid session.",
             "content": {
@@ -8665,18 +9379,35 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: The caller cannot read this reservation.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "The caller cannot read this reservation.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Reservation not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Reservation not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -8752,17 +9483,64 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Events in chronological order (oldest first).",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ReservationHistoryResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: The id in the path is not a UUID.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "The id in the path is not a UUID.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "The id in the path is not a UUID.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -8785,18 +9563,35 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: The caller cannot read this reservation.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "The caller cannot read this reservation.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Reservation not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Reservation not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -8885,6 +9680,38 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: Invalid path id, or an employee who is invalid or not qualified for the service.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "Invalid path id, or an employee who is invalid or not qualified for the service.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid path id, or an employee who is invalid or not qualified for the service.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required or invalid session.",
             "content": {
@@ -8903,18 +9730,67 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: Administrators only.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "Administrators only.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Reservation not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Reservation not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_EXISTS: That employee is already assigned. CONFLICT: The reservation is not PENDING, or the employee is busy or outside their schedule. The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "ALREADY_EXISTS": {
+                    "summary": "That employee is already assigned.",
+                    "value": {
+                      "status": 409,
+                      "friendlyMessage": "That employee is already assigned.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "ALREADY_EXISTS"
+                    }
+                  },
+                  "CONFLICT": {
+                    "summary": "The reservation is not PENDING, or the employee is busy or outside their schedule. The operation conflicted with a concurrent change; retry.",
+                    "value": {
+                      "status": 409,
+                      "friendlyMessage": "The reservation is not PENDING, or the employee is busy or outside their schedule. The operation conflicted with a concurrent change; retry.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "CONFLICT"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -8932,6 +9808,23 @@
                   "success": false,
                   "result": null,
                   "errorMetadata": "INTERNAL_ERROR"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: The scheduling lock could not be obtained; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 503,
+                  "friendlyMessage": "The scheduling lock could not be obtained; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "SERVICE_UNAVAILABLE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -9003,6 +9896,38 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: Invalid path id, start in the past, or an employee who is no longer valid or qualified.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "Invalid path id, start in the past, or an employee who is no longer valid or qualified.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid path id, start in the past, or an employee who is no longer valid or qualified.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required or invalid session.",
             "content": {
@@ -9021,18 +9946,52 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: Administrators only.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "Administrators only.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Reservation not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Reservation not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: The state does not allow it, no employee is assigned, the employee is busy, or a clinical visit exists. The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 409,
+                  "friendlyMessage": "The state does not allow it, no employee is assigned, the employee is busy, or a clinical visit exists. The operation conflicted with a concurrent change; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "CONFLICT"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -9050,6 +10009,23 @@
                   "success": false,
                   "result": null,
                   "errorMetadata": "INTERNAL_ERROR"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: The scheduling lock could not be obtained; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 503,
+                  "friendlyMessage": "The scheduling lock could not be obtained; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "SERVICE_UNAVAILABLE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -9121,6 +10097,38 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: Invalid path id, unchanged or invalid period, or an employee who is not qualified.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "Invalid path id, unchanged or invalid period, or an employee who is not qualified.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid path id, unchanged or invalid period, or an employee who is not qualified.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required or invalid session.",
             "content": {
@@ -9139,18 +10147,52 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: Administrators only.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "Administrators only.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Reservation not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Reservation not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: The state does not allow it, the new time is not available, or a clinical visit exists. The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 409,
+                  "friendlyMessage": "The state does not allow it, the new time is not available, or a clinical visit exists. The operation conflicted with a concurrent change; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "CONFLICT"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -9168,6 +10210,23 @@
                   "success": false,
                   "result": null,
                   "errorMetadata": "INTERNAL_ERROR"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: The scheduling lock could not be obtained; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 503,
+                  "friendlyMessage": "The scheduling lock could not be obtained; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "SERVICE_UNAVAILABLE"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -9239,6 +10298,38 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: The id in the path is not a UUID.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "The id in the path is not a UUID.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "The id in the path is not a UUID.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required or invalid session.",
             "content": {
@@ -9257,18 +10348,52 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: The caller is neither an administrator nor the client of the reservation.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "The caller is neither an administrator nor the client of the reservation.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Reservation not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Reservation not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: The reservation is already COMPLETED, CANCELLED or NO_SHOW, has already started (non-administrators), or has an active clinical visit. The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 409,
+                  "friendlyMessage": "The reservation is already COMPLETED, CANCELLED or NO_SHOW, has already started (non-administrators), or has an active clinical visit. The operation conflicted with a concurrent change; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "CONFLICT"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -9357,6 +10482,38 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: The id in the path is not a UUID.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "The id in the path is not a UUID.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "The id in the path is not a UUID.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required or invalid session.",
             "content": {
@@ -9375,18 +10532,52 @@
             }
           },
           "403": {
-            "description": "You do not have permission to perform this operation.",
+            "description": "FORBIDDEN: Administrators only.",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpErrorResponse"
-                },
                 "example": {
                   "status": 403,
-                  "friendlyMessage": "You do not have permission to perform this operation.",
+                  "friendlyMessage": "Administrators only.",
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Reservation not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Reservation not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: The reservation is not CONFIRMED, it is too early, or it has an active clinical visit. The operation conflicted with a concurrent change; retry.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 409,
+                  "friendlyMessage": "The reservation is not CONFIRMED, it is too early, or it has an active clinical visit. The operation conflicted with a concurrent change; retry.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "CONFLICT"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -9427,11 +10618,23 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Clinic hours.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "$ref": "#/components/schemas/ClinicHoursResponseDto"
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
@@ -10023,17 +11226,49 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Services visible to the caller, ordered by name, then id.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpSuccessResponse"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpSuccessResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "result": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ClinicServiceResponseDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "example": {
                   "status": 200,
                   "friendlyMessage": "Operation completed successfully.",
                   "success": true,
-                  "result": {}
+                  "result": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 400,
+                  "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "VALIDATION_ERROR"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -10636,6 +11871,38 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_ERROR: Invalid or unknown fields in the body or query. INVALID_VALUE: The date does not exist.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Invalid or unknown fields in the body or query.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "Invalid or unknown fields in the body or query.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "VALIDATION_ERROR"
+                    }
+                  },
+                  "INVALID_VALUE": {
+                    "summary": "The date does not exist.",
+                    "value": {
+                      "status": 400,
+                      "friendlyMessage": "The date does not exist.",
+                      "success": false,
+                      "result": null,
+                      "errorMetadata": "INVALID_VALUE"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required or invalid session.",
             "content": {
@@ -10666,6 +11933,40 @@
                   "success": false,
                   "result": null,
                   "errorMetadata": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: Service not found (or inactive, for non-administrators), or employee not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 404,
+                  "friendlyMessage": "Service not found (or inactive, for non-administrators), or employee not found.",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "NOT_FOUND"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: The service is inactive (administrators).",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 409,
+                  "friendlyMessage": "The service is inactive (administrators).",
+                  "success": false,
+                  "result": null,
+                  "errorMetadata": "CONFLICT"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HttpErrorResponse"
                 }
               }
             }
@@ -10703,7 +12004,7 @@
   "info": {
     "title": "VetCare API",
     "description": "Veterinary clinic management. Operations are grouped by domain. Sign in at POST /api/vetcare/auth/login and use result.accessToken in Authorize for protected operations; the refresh token travels only in the HttpOnly vc_rt cookie. JSON responses follow the global success or error contract; HEAD, 204, 304 and file responses do not use this envelope.",
-    "version": "0.0.1",
+    "version": "0.1.0",
     "contact": {}
   },
   "tags": [
@@ -11629,6 +12930,509 @@
           "confirmNewPassword"
         ]
       },
+      "SpeciesResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Cão"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "notes"
+        ]
+      },
+      "AnimalBreedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "speciesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Labrador Retriever"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "species": {
+            "description": "Only in the answers to POST and to a PATCH that changes the breed; do not rely on it, use the animal's species.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SpeciesResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "speciesId",
+          "name",
+          "description",
+          "notes"
+        ]
+      },
+      "RelatedAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Administrators only; absent for other callers."
+          },
+          "nif": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nine digits. Administrators only; absent for other callers."
+          },
+          "profilePictureUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Administrators only; absent for other callers."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Administrators only; absent for other callers."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "Administrators only; absent for other callers."
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true,
+            "description": "Administrators only; absent for other callers."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Administrators only; absent for other callers."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Administrators only; absent for other callers."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone"
+        ]
+      },
+      "AnimalTutorDto": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/RelatedAccountDto"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "assignedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "user",
+          "isPrimary",
+          "assignedAt"
+        ]
+      },
+      "MeasurementTypeSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "WEIGHT"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "example": "kg"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "unit",
+          "isActive",
+          "description",
+          "notes",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ClinicalVisitStatus": {
+        "type": "string",
+        "enum": [
+          "IN_PROGRESS",
+          "COMPLETED",
+          "VOIDED"
+        ],
+        "description": "Status of the linked clinical visit; null without a visit."
+      },
+      "MeasurementResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "animalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "measurementTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "measurementType": {
+            "$ref": "#/components/schemas/MeasurementTypeSummaryDto"
+          },
+          "value": {
+            "type": "number",
+            "example": 12.125,
+            "description": "JSON number, at most six decimal places, in measurementType.unit."
+          },
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "UTC instant; null for imported observations of unknown time."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordedBy": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account that recorded it."
+          },
+          "updatedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Last editor; null until the first update. Staff only; absent for clients."
+          },
+          "clinicalVisitId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "clinicalVisitStatus": {
+            "nullable": true,
+            "description": "Status of the linked clinical visit; null without a visit.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClinicalVisitStatus"
+              }
+            ]
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Always null in reads (deleted measurements are not returned)."
+          },
+          "deletedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Always null in reads."
+          },
+          "deleteReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Always null in reads."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "animalId",
+          "name",
+          "measurementTypeId",
+          "measurementType",
+          "value",
+          "measuredAt",
+          "description",
+          "notes",
+          "recordedBy",
+          "clinicalVisitId",
+          "clinicalVisitStatus",
+          "deletedAt",
+          "deletedBy",
+          "deleteReason",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "AnimalResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "speciesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "breedId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "color": {
+            "type": "string"
+          },
+          "sex": {
+            "type": "string",
+            "example": "Fêmea",
+            "description": "Free text (1-255 characters), returned as it was sent; there is no list of accepted values."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Image URL or embedded legacy data URL."
+          },
+          "microchipNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "isNeutered": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Null means unknown."
+          },
+          "isVerified": {
+            "type": "boolean",
+            "description": "False until an administrator or veterinarian approves the data."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the animal was deleted (only in records that keep it, such as past visits)."
+          },
+          "species": {
+            "$ref": "#/components/schemas/SpeciesResponseDto"
+          },
+          "breedDetails": {
+            "nullable": true,
+            "description": "Breed object; null without a breed.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnimalBreedDto"
+              }
+            ]
+          },
+          "owner": {
+            "nullable": true,
+            "description": "Primary tutor; null only for legacy animals without one.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RelatedAccountDto"
+              }
+            ]
+          },
+          "tutors": {
+            "description": "Active tutors, primary first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnimalTutorDto"
+            }
+          },
+          "weight": {
+            "type": "number",
+            "nullable": true,
+            "description": "Latest WEIGHT measurement."
+          },
+          "height": {
+            "type": "number",
+            "nullable": true,
+            "description": "Latest HEIGHT measurement."
+          },
+          "latestMeasurements": {
+            "description": "Latest measurement of each type.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementResponseDto"
+            }
+          },
+          "age": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Full years from birthDate; null when it is unknown."
+          },
+          "breed": {
+            "type": "string",
+            "nullable": true,
+            "description": "Breed NAME (text, not an object); see breedDetails."
+          },
+          "type": {
+            "type": "string",
+            "description": "Species name; same as species.name."
+          },
+          "gender": {
+            "type": "string",
+            "description": "Alias of sex."
+          },
+          "image": {
+            "type": "string",
+            "nullable": true,
+            "description": "Alias of imageUrl."
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "Alias of isVerified."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "speciesId",
+          "breedId",
+          "birthDate",
+          "color",
+          "sex",
+          "description",
+          "notes",
+          "imageUrl",
+          "microchipNumber",
+          "isNeutered",
+          "isVerified",
+          "createdAt",
+          "updatedAt",
+          "deletedAt",
+          "species",
+          "breedDetails",
+          "owner",
+          "tutors",
+          "weight",
+          "height",
+          "latestMeasurements",
+          "age",
+          "breed",
+          "type",
+          "gender",
+          "image",
+          "confirmed"
+        ]
+      },
       "CreateAnimalDto": {
         "type": "object",
         "properties": {
@@ -11680,8 +13484,8 @@
           },
           "sex": {
             "type": "string",
-            "description": "Sex description; required unless legacy gender is supplied",
-            "example": "Female",
+            "description": "Sex, free text stored and returned as sent (no list of accepted values); required unless legacy gender is supplied",
+            "example": "Fêmea",
             "maxLength": 255
           },
           "microchipNumber": {
@@ -11797,8 +13601,8 @@
           },
           "sex": {
             "type": "string",
-            "description": "Sex description; required unless legacy gender is supplied",
-            "example": "Female",
+            "description": "Sex, free text stored and returned as sent (no list of accepted values); required unless legacy gender is supplied",
+            "example": "Fêmea",
             "maxLength": 255
           },
           "microchipNumber": {
@@ -11886,6 +13690,42 @@
             "maxLength": 255
           }
         }
+      },
+      "BreedResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "speciesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Labrador Retriever"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "species": {
+            "$ref": "#/components/schemas/SpeciesResponseDto"
+          }
+        },
+        "required": [
+          "id",
+          "speciesId",
+          "name",
+          "description",
+          "notes",
+          "species"
+        ]
       },
       "CreateBreedDto": {
         "type": "object",
@@ -12098,6 +13938,245 @@
           }
         }
       },
+      "VisitAnimalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "speciesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "breedId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "color": {
+            "type": "string"
+          },
+          "sex": {
+            "type": "string",
+            "example": "Fêmea",
+            "description": "Free text (1-255 characters), returned as it was sent; there is no list of accepted values."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Image URL or embedded legacy data URL."
+          },
+          "microchipNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "isNeutered": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Null means unknown."
+          },
+          "isVerified": {
+            "type": "boolean",
+            "description": "False until an administrator or veterinarian approves the data."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the animal was deleted (only in records that keep it, such as past visits)."
+          },
+          "owner": {
+            "nullable": true,
+            "description": "Primary tutor. Administrators only; absent for other callers.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RelatedAccountDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "speciesId",
+          "breedId",
+          "birthDate",
+          "color",
+          "sex",
+          "description",
+          "notes",
+          "imageUrl",
+          "microchipNumber",
+          "isNeutered",
+          "isVerified",
+          "createdAt",
+          "updatedAt",
+          "deletedAt"
+        ]
+      },
+      "RecordEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Employee profile id (vc_employees.id)."
+          },
+          "name": {
+            "type": "string"
+          },
+          "profilePictureUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account id. Administrators only; absent for other callers."
+          },
+          "user": {
+            "nullable": true,
+            "description": "Account. Administrators only; absent for other callers.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "profilePictureUrl"
+        ]
+      },
+      "ClinicalVisitResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for walk-ins."
+          },
+          "animalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "animal": {
+            "$ref": "#/components/schemas/VisitAnimalDto"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Responsible employee (vc_employees.id)."
+          },
+          "employee": {
+            "$ref": "#/components/schemas/RecordEmployeeDto"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClinicalVisitStatus"
+              }
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "clinicalNotes": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only with professional access to the visit; absent for the animal's tutors."
+          },
+          "voidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only with professional access to the visit; absent for the animal's tutors."
+          },
+          "voidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Administrators only; absent for other callers."
+          },
+          "completedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Administrators only; absent for other callers."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "reservationId",
+          "animalId",
+          "animal",
+          "employeeId",
+          "employee",
+          "status",
+          "startedAt",
+          "endedAt",
+          "description",
+          "voidedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "CreateClinicalVisitDto": {
         "type": "object",
         "properties": {
@@ -12258,6 +14337,98 @@
           "durationMinutes"
         ]
       },
+      "AnimalRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "speciesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "breedId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "color": {
+            "type": "string"
+          },
+          "sex": {
+            "type": "string",
+            "example": "Fêmea",
+            "description": "Free text (1-255 characters), returned as it was sent; there is no list of accepted values."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Image URL or embedded legacy data URL."
+          },
+          "microchipNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "isNeutered": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Null means unknown."
+          },
+          "isVerified": {
+            "type": "boolean",
+            "description": "False until an administrator or veterinarian approves the data."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set when the animal was deleted (only in records that keep it, such as past visits)."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "speciesId",
+          "breedId",
+          "birthDate",
+          "color",
+          "sex",
+          "description",
+          "notes",
+          "imageUrl",
+          "microchipNumber",
+          "isNeutered",
+          "isVerified",
+          "createdAt",
+          "updatedAt",
+          "deletedAt"
+        ]
+      },
       "ReservationResponseDto": {
         "type": "object",
         "properties": {
@@ -12357,17 +14528,30 @@
             "format": "date-time"
           },
           "client": {
-            "type": "object",
-            "description": "Client: { id, name, email, phone } for non-administrators; full account for administrators."
+            "description": "Client: contact data; administrators get the full account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RelatedAccountDto"
+              }
+            ]
           },
           "employee": {
-            "type": "object",
             "nullable": true,
-            "description": "Employee: { id, name, profilePictureUrl } for non-administrators; administrators also get userId and the account."
+            "description": "Assigned employee; null while none is assigned.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecordEmployeeDto"
+              }
+            ]
           },
           "animal": {
-            "type": "object",
-            "description": "Animal; its owner is only included for administrators."
+            "description": "Animal, without species, breed or owner objects.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnimalRecordDto"
+              }
+            ]
           },
           "notificationStatus": {
             "type": "string",
@@ -12398,6 +14582,135 @@
           "cancelledAt",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "ReservationHistoryDataDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "COMPLETED",
+              "CANCELLED",
+              "NO_SHOW"
+            ]
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "serviceId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Absent in older events."
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "clinicalVisitId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only in COMPLETED events."
+          },
+          "clientId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Only in CLIENT_CHANGED events; null for non-administrators unless it is their own id."
+          }
+        }
+      },
+      "ReservationHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "CONFIRMED",
+              "RESCHEDULED",
+              "EMPLOYEE_ASSIGNED",
+              "EMPLOYEE_CHANGED",
+              "CANCELLED",
+              "COMPLETED",
+              "NO_SHOW",
+              "CLIENT_CHANGED"
+            ]
+          },
+          "changedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Account that made the change. Non-administrators only see their own id (null otherwise); null also means a system change."
+          },
+          "changedBySelf": {
+            "type": "boolean",
+            "description": "True when the caller made the change."
+          },
+          "oldData": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReservationHistoryDataDto"
+              }
+            ]
+          },
+          "newData": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReservationHistoryDataDto"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "reservationId",
+          "action",
+          "changedBy",
+          "changedBySelf",
+          "oldData",
+          "newData",
+          "reason",
+          "createdAt"
         ]
       },
       "CreateReservationDto": {
@@ -12509,6 +14822,54 @@
           "startAt"
         ]
       },
+      "ClinicHoursResponseDto": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "example": "07:00",
+            "description": "Opening time, clinic local time (HH:mm)."
+          },
+          "end": {
+            "type": "string",
+            "example": "20:00",
+            "description": "Closing time, clinic local time (HH:mm)."
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "example": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "description": "Open weekdays: 0 = Sunday, 1 = Monday ... 6 = Saturday (Sunday is never 7). Same convention as dayOfWeek in employee schedules."
+          },
+          "slotDurationMinutes": {
+            "type": "integer",
+            "example": 30,
+            "description": "Step between candidate appointment starts, in minutes."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Lisbon",
+            "description": "IANA time zone of start and end."
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "days",
+          "slotDurationMinutes",
+          "timeZone"
+        ]
+      },
       "CreateBlockedTimeDto": {
         "type": "object",
         "properties": {
@@ -12600,6 +14961,53 @@
             "description": "Optional reason."
           }
         }
+      },
+      "ClinicServiceResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "CONSULTA_GERAL"
+          },
+          "name": {
+            "type": "string",
+            "example": "Consulta geral"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "example": 30
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Always true for non-administrators, who only get active services."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "durationMinutes",
+          "isActive",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateClinicServiceDto": {
         "type": "object",

@@ -1,4 +1,4 @@
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiOkResponse } from "@nestjs/swagger";
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { Actor } from "../core/authorization";
@@ -10,6 +10,8 @@ import { MeasurementService } from "./measurement.service";
 import { CreateMeasurementDto, DeleteMeasurementDto, ListMeasurementsQueryDto, UpdateMeasurementDto } from "./dto/create-measurement.dto";
 import { ResponseMessage } from "../core/decorators/response-message.decorator";
 import { MeasurementMessage } from "./measurement.messages";
+import { ApiErrors, ApiErrorText } from "../core/openapi/api-errors";
+import { MeasurementResponseDto } from "./dto/measurement-response.dto";
 
 /** Reads are scoped per caller (clients see their animals); writes are staff-only and deletion is an audited admin soft-delete. */
 @Controller("animal-measurements")
@@ -20,6 +22,8 @@ export class MeasurementController {
   constructor(private readonly service: MeasurementService) {}
 
   @Get()
+  @ApiOkResponse({ type: MeasurementResponseDto, isArray: true, description: "Measurements, most recently created first (createdAt, then id, descending)." })
+  @ApiErrors({ VALIDATION_ERROR: ApiErrorText.INVALID_INPUT, FORBIDDEN: "The caller cannot access this animal.", NOT_FOUND: "Animal not found." })
   @ApiOperation({ summary: "List animal measurements", description: "Clients can read measurements only for their animals. Creating or updating requires an active employee or administrator; deletion requires an administrator and an audit reason." })
   @Roles(SystemRole.ADMIN, SystemRole.EMPLOYEE, SystemRole.CLIENT)
   list(@Query() query: ListMeasurementsQueryDto, @CurrentUser() actor: Actor) { return this.service.list(query, actor); }

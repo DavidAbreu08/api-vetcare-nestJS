@@ -1,4 +1,4 @@
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiCreatedResponse, ApiBadRequestResponse, ApiConflictResponse } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiCreatedResponse } from "@nestjs/swagger";
 import {
   Body,
   Controller,
@@ -32,6 +32,7 @@ import { AccountResponseDto } from "./dto/account-response.dto";
 import { AuthRateLimit, AuthRateLimitGuard } from "src/auth/guards/auth-rate-limit.guard";
 import { ApiTooManyRequestsWithRetryAfter } from "src/auth/auth-openapi";
 import { JsonBodyOnly } from "../core/guards/json-body/json-body.guard";
+import { ApiErrors } from "../core/openapi/api-errors";
 
 /** Account data only; employee profiles live in /api/vetcare/employees. */
 @Controller("users")
@@ -64,8 +65,7 @@ export class UsersController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Register a client account", description: "Public self-registration (role CLIENT). Does not sign in: call POST /api/vetcare/auth/login next." })
   @ApiCreatedResponse({ type: AccountResponseDto, description: "Account created." })
-  @ApiBadRequestResponse({ description: "VALIDATION_ERROR: invalid fields or password policy." })
-  @ApiConflictResponse({ description: "ALREADY_EXISTS: the email or NIF is already in use." })
+  @ApiErrors({ VALIDATION_ERROR: "Invalid fields or password policy.", ALREADY_EXISTS: "The email or NIF is already in use." })
   @ApiTooManyRequestsWithRetryAfter("Registration limit exceeded (per IP).")
   async store(@Body() body: CreateUserDto): Promise<AccountResponseDto> {
     return await this.usersService.create(body);

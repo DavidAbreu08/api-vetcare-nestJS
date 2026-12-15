@@ -1,4 +1,4 @@
-import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags, ApiOkResponse } from "@nestjs/swagger";
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { Actor } from "../core/authorization";
@@ -8,6 +8,8 @@ import { SystemRole } from "../core/enums/system-role.enum";
 import { RolesGuard } from "../core/guards/roles/roles.guard";
 import { ClinicServicesService } from "./clinic-services.service";
 import { CreateClinicServiceDto, ListClinicServicesQueryDto, UpdateClinicServiceDto } from "./dto/clinic-service.dto";
+import { ApiErrors, ApiErrorText } from "../core/openapi/api-errors";
+import { ClinicServiceResponseDto } from "./dto/clinic-service-response.dto";
 
 /** Catalog of bookable clinic services (vc_services). Reads for every authenticated user; management for administrators. */
 @Controller("services")
@@ -18,6 +20,8 @@ export class ClinicServicesController {
   constructor(private readonly service: ClinicServicesService) {}
 
   @Get()
+  @ApiOkResponse({ type: ClinicServiceResponseDto, isArray: true, description: "Services visible to the caller, ordered by name, then id." })
+  @ApiErrors({ VALIDATION_ERROR: ApiErrorText.INVALID_INPUT })
   @ApiOperation({ summary: "List services", description: "Administrators see every service (optional isActive filter); other callers only active services." })
   getAll(@Query() query: ListClinicServicesQueryDto, @CurrentUser() actor: Actor) { return this.service.getAll(query, actor); }
 

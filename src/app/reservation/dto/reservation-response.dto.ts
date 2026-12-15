@@ -1,10 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { ReservationStatus } from "../../core/enums/reservation-status.enum";
 import { ClinicServiceSummaryDto } from "../../clinic-services/dto/clinic-service.dto";
+import { AnimalRecordDto } from "../../animal/dto/animal-response.dto";
+import { RecordEmployeeDto } from "../../employees/dto/record-employee.dto";
+import { RelatedAccountDto } from "../../users/dto/related-account.dto";
 
 /**
  * Documentation of the reservation `result` (serializeReservation). Related accounts are projected per caller:
- * non-administrators get reduced `client`/`employee` objects and no animal owner; administrators get full accounts.
+ * non-administrators get reduced `client`/`employee` objects; administrators get full accounts.
  */
 export class ReservationResponseDto {
   @ApiProperty({ format: "uuid" }) id: string;
@@ -35,8 +38,8 @@ export class ReservationResponseDto {
   @ApiProperty({ type: String, format: "date-time" }) createdAt: string;
   @ApiProperty({ type: String, format: "date-time" }) updatedAt: string;
 
-  @ApiPropertyOptional({ type: Object, description: "Client: { id, name, email, phone } for non-administrators; full account for administrators." }) client?: object;
-  @ApiPropertyOptional({ type: Object, nullable: true, description: "Employee: { id, name, profilePictureUrl } for non-administrators; administrators also get userId and the account." }) employee?: object | null;
-  @ApiPropertyOptional({ type: Object, description: "Animal; its owner is only included for administrators." }) animal?: object;
+  @ApiPropertyOptional({ type: RelatedAccountDto, description: "Client: contact data; administrators get the full account." }) client?: RelatedAccountDto;
+  @ApiPropertyOptional({ type: RecordEmployeeDto, nullable: true, description: "Assigned employee; null while none is assigned." }) employee?: RecordEmployeeDto | null;
+  @ApiPropertyOptional({ type: AnimalRecordDto, description: "Animal, without species, breed or owner objects." }) animal?: AnimalRecordDto;
   @ApiPropertyOptional({ enum: ["sent", "failed", "not_requested"], description: "Email notification result of write operations." }) notificationStatus?: string;
 }
