@@ -16,7 +16,8 @@ export type AuthConfig = {
   rateLimits: {
     /**
      * perIp and perIpEmail count every attempt in windowSeconds. failuresPerEmail counts only failed sign-ins of the
-     * normalized email from any IP in failureWindowSeconds; above it that email gets 429 until the window ends.
+     * normalized email from any IP in failureWindowSeconds; above it that email gets 429 until the window ends
+     * or its password is reset (clearLoginLimits).
      */
     login: { perIpEmail: number; perIp: number; windowSeconds: number; failuresPerEmail: number; failureWindowSeconds: number };
     refresh: { perIp: number; windowSeconds: number };

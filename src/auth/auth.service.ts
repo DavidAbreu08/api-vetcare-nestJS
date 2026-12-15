@@ -16,7 +16,7 @@ import { generateResetToken, hashResetToken } from "src/app/core/generated/gener
 import { PersistenceService } from "src/app/core/persistence/persistence.service";
 import { authConfig } from "./auth.config";
 import { hashPassword, needsRehash, verifyPassword } from "./password-policy";
-import { recordLoginFailure } from "./guards/auth-rate-limit.guard";
+import { clearLoginLimits } from "./guards/auth-rate-limit.guard";
 import { AuthRoleCode, AuthSessionDto, AuthUserDto } from "./dto/auth-session.dto";
 import { REFRESH_TOKEN_FORMAT } from "./refresh-cookie";
 
@@ -75,16 +75,23 @@ export class AuthService {
   /**
    * Same 401 for an unknown email, a wrong password and an inactive account. bcrypt runs in every case (a dummy hash
    * when the email is unknown) so the response time does not reveal which one happened.
+   *
+   * The database compares emails with a collation that ignores character width and some code points (NUL, emoji, zero
+   * width joiner), while the rate limits are keyed by the exact normalized email. An account found through such another
+   * spelling is therefore treated as unknown; otherwise every spelling would have its own failure counter.
+   *
+   * recordFailure (see withLoginAttempt) is called for wrong credentials only.
    */
-  async login(email: string, password: string, client: ClientContext): Promise<IssuedSession> {
+  async login(email: string, password: string, client: ClientContext, recordFailure: () => void): Promise<IssuedSession> {
     const normalized = normalizeEmail(email);
-    const user = typeof normalized === "string" && normalized
+    const found = typeof normalized === "string" && normalized
       ? await this.userService.findForAuthentication({ email: normalized })
       : null;
+    const user = found && normalizeEmail(found.email) === normalized ? found : null;
     const valid = await verifyPassword(password, user?.passwordHash);
     if (!user || !valid || !user.isActive) {
       // Counted for unknown emails too: the per-account 429 must not reveal which emails exist.
-      recordLoginFailure(email);
+      recordFailure();
       throw unauthorized(AuthMessages.INVALID_CREDENTIALS);
     }
 
@@ -279,6 +286,8 @@ export class AuthService {
    * Consumes the token and sets the new password atomically, revoking every session of the account. Unknown,
    * expired and used tokens, and accounts that are inactive or deleted, all fail with the same message and leave
    * the database unchanged. Also sets the first password of accounts created by staff (welcome link).
+   *
+   * Only after the commit, the sign-in limits of the account's email are cleared, so the owner can sign in at once.
    */
   async resetPassword(
     resetToken: string,
@@ -292,7 +301,7 @@ export class AuthService {
     const passwordHash = await hashPassword(newPassword);
     const now = new Date();
 
-    await this.transaction(async manager => {
+    const email = await this.transaction(async manager => {
       // Users-first like every other flow: the user id is read from the token without locks, the account row is
       // locked, and only then is the token consumed (re-checking user, pending and expiry atomically).
       const userId = await this.resetTokenRepo.findPendingUserId(manager, tokenHash, now);
@@ -306,7 +315,10 @@ export class AuthService {
       }
       await this.resetTokenRepo.invalidatePending(manager, userId, now);
       await this.refreshTokens.revokeAllForUser(manager, userId, now, RefreshTokenRevocation.PASSWORD_RESET);
+      // Read here, not after the commit: a failed read must not turn a completed reset into an error.
+      return this.userService.accountEmail(manager, userId);
     });
+    if (email) clearLoginLimits(email);
 
     return null;
   }

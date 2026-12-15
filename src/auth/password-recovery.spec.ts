@@ -61,6 +61,10 @@ function fakeDatabase() {
         db.tokens.filter(t => t.userId === userId && t.usedAt === null).forEach(t => (t.usedAt = now));
         return undefined;
       }
+      if (sql === "SELECT [email] FROM [dbo].[vc_users] WHERE [id] = @0") {
+        db.statements.push("email");
+        return db.users.filter(u => u.id === params[0]).map(u => ({ email: u.email }));
+      }
       if (sql.startsWith("SELECT [password_hash], [is_active] FROM [dbo].[vc_users] WITH (UPDLOCK, ROWLOCK) WHERE [id] = @0")) {
         db.statements.push("lock-credentials");
         const [id] = params as [string];
@@ -266,7 +270,7 @@ describe("Password recovery", () => {
       expect(compareSync(PASSWORD, stored.passwordHash)).toBe(true);
       expect(stored.passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(before);
       // Users-first: token read without locks, account row locked, then token consumed and password set.
-      expect(fake.db.statements).toEqual(["lookup", "lock", "consume", "user", "invalidate", "revoke-sessions"]);
+      expect(fake.db.statements).toEqual(["lookup", "lock", "consume", "user", "invalidate", "revoke-sessions", "email"]);
       // Single use.
       await generic(auth.resetPassword(TOKEN, PASSWORD, PASSWORD));
     });

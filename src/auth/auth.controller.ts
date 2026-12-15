@@ -20,7 +20,7 @@ import { CurrentUser as AuthenticatedUser } from "./types/current-user";
 import { PASSWORD_POLICY } from "./password-policy";
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from "./refresh-cookie";
 import { CsrfGuard, CSRF_HEADER, CSRF_HEADER_VALUE } from "./guards/csrf.guard";
-import { AuthRateLimit, AuthRateLimitGuard } from "./guards/auth-rate-limit.guard";
+import { AuthRateLimit, AuthRateLimitGuard, withLoginAttempt } from "./guards/auth-rate-limit.guard";
 import { JsonBodyOnly } from "src/app/core/guards/json-body/json-body.guard";
 import {
   ApiCsrfForbidden, ApiTooManyRequestsWithRetryAfter, CLEAR_REFRESH_COOKIE_HEADER, REFRESH_COOKIE_SECURITY, SET_REFRESH_COOKIE_HEADER,
@@ -61,7 +61,8 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: "Invalid email or password" })
   @ApiTooManyRequestsWithRetryAfter("Sign-in limit exceeded: attempts per IP or per IP + email, or failed sign-ins of the email from any IP (same answer for unknown emails).")
   async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<AuthSessionDto> {
-    return respond(res, await this.authService.login(body.email, body.password, clientContext(req)));
+    return respond(res, await withLoginAttempt(body.email, res, recordFailure =>
+      this.authService.login(body.email, body.password, clientContext(req), recordFailure)));
   }
 
   @UseGuards(CsrfGuard, AuthRateLimitGuard)

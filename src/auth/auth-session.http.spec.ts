@@ -1,9 +1,10 @@
 import "src/force-utc";
-import { INestApplication, ValidationPipe } from "@nestjs/common";
+import { INestApplication, Logger, ValidationPipe } from "@nestjs/common";
 import { JwtModule, JwtService } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 import { Test } from "@nestjs/testing";
 import { ThrottlerModule } from "@nestjs/throttler";
+import * as bcrypt from "bcrypt";
 import { compareSync, getRounds, hashSync } from "bcrypt";
 import { createHash } from "crypto";
 import * as request from "supertest";
@@ -18,12 +19,13 @@ import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { AuthMessages } from "./auth.messages";
 import { CsrfGuard } from "./guards/csrf.guard";
-import { AuthRateLimitGuard, authRateLimitBucketCount, resetAuthRateLimits } from "./guards/auth-rate-limit.guard";
+import { AuthRateLimitGuard, authRateLimitBucketCount, loginAttemptsInProgress, resetAuthRateLimits } from "./guards/auth-rate-limit.guard";
 import { RefreshTokenRepository } from "./repository/refresh-token.repository";
 import { ResetTokenEntityRepository } from "./repository/reset-token.repository";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 import { PASSWORD_POLICY } from "./password-policy";
 import { authConfig } from "./auth.config";
+import { BodyParserMessages } from "src/app/core/filters/body-parser-error";
 import { UNSUPPORTED_MEDIA_TYPE_MESSAGE } from "src/app/core/guards/json-body/json-body.guard";
 
 type UserRow = { id: string; email: string; name: string; isActive: boolean; deletedAt: Date | null; passwordHash: string; passwordChangedAt: Date | null; profilePictureUrl: string | null };
@@ -38,6 +40,13 @@ const PASSWORD = "Correct#Horse1";
 const NEW_PASSWORD = "Battery#Staple2";
 const XHR = { "X-Requested-With": "XMLHttpRequest" };
 
+/**
+ * Approximates "=" of SQL Server under Latin1_General_CI_AS: ignores case, width, trailing spaces and the code points
+ * without a weight in that collation (NUL, zero width joiner, supplementary characters such as emoji).
+ */
+const collated = (text: string) => [...text.normalize("NFKC")].filter(char => char !== "\0" && char !== "\u200d" && char.codePointAt(0)! <= 0xffff)
+  .join("").toLowerCase().replace(/ +$/, "");
+
 /** In-memory stand-in executing the statements of RefreshTokenRepository, ResetTokenEntityRepository and UsersBusinessService. */
 function fakeDatabase() {
   const db = { users: [] as UserRow[], sessions: [] as SessionRow[], resets: [] as ResetRow[] };
@@ -48,6 +57,7 @@ function fakeDatabase() {
       expect(typed.every(p => p instanceof MssqlParameter)).toBe(true);
       const p = typed.map(param => param.value) as any[];
       if (sql.startsWith("SELECT 1 AS [locked] FROM [dbo].[vc_users]")) return db.users.filter(u => u.id === p[0]).map(() => ({ locked: 1 }));
+      if (sql === "SELECT [email] FROM [dbo].[vc_users] WHERE [id] = @0") return db.users.filter(u => u.id === p[0]).map(u => ({ email: u.email }));
       if (sql.startsWith("SELECT [password_hash], [is_active] FROM [dbo].[vc_users] WITH (UPDLOCK, ROWLOCK)")) {
         return db.users.filter(u => u.id === p[0] && live(u)).map(u => ({ password_hash: u.passwordHash, is_active: u.isActive }));
       }
@@ -106,7 +116,7 @@ function fakeDatabase() {
   const usersRepository = {
     // A copy, like a row read from the database: later writes do not change what a caller already read.
     findOne: jest.fn(async ({ where }: any) => {
-      const user = db.users.find(u => live(u) && Object.entries(where).every(([key, value]) => (u as any)[key] === value));
+      const user = db.users.find(u => live(u) && Object.entries(where).every(([key, value]) => key === "email" ? collated(u.email) === collated(value as string) : (u as any)[key] === value));
       return user ? { ...user } : null;
     }),
   };
@@ -323,6 +333,233 @@ describe("Auth v2 sessions over HTTP (in-memory database)", () => {
         expect(Math.abs(Number(unknown.headers["retry-after"]) - Number(existing.headers["retry-after"]))).toBeLessThanOrEqual(1);
       });
 
+      describe("other spellings that the database collation matches to the same account", () => {
+        const spellings = ["ana\0@x.pt", "ana\u{1f600}@x.pt", "a\u200dna@x.pt", "\uff41na@x.pt", "ANA@\uff38.pt"];
+
+        it("answers them like an unknown email: same 401 and the dummy bcrypt comparison only, even with the right password", async () => {
+          const { passwordHash } = addUser();
+          const unknown = await from("203.0.113.1", "nobody@x.pt", PASSWORD).expect(401);
+          const compare = jest.spyOn(bcrypt, "compare");
+          try {
+            for (const [index, email] of spellings.entries()) {
+              compare.mockClear();
+              const response = await from(`203.0.113.${index + 2}`, email, PASSWORD).expect(401);
+              expect(response.body).toEqual(unknown.body);
+              expect(Object.keys(response.headers).sort()).toEqual(Object.keys(unknown.headers).sort());
+              expect(compare).toHaveBeenCalledTimes(1);
+              expect(compare.mock.calls[0][1]).not.toBe(passwordHash);
+              expect(getRounds(compare.mock.calls[0][1] as string)).toBe(12);
+            }
+          } finally {
+            compare.mockRestore();
+          }
+          expect(fake.db.sessions).toHaveLength(0);
+        });
+
+        it("does not give the account more password checks than the limit, and counts each spelling's own failures", async () => {
+          process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "2";
+          const { passwordHash } = addUser();
+          const compare = jest.spyOn(bcrypt, "compare");
+          try {
+            for (const email of ["ana@x.pt", ...spellings]) {
+              await from("203.0.113.1", email, "Wrong#Horse1").expect(401);
+              await from("203.0.113.2", email, "Wrong#Horse1").expect(401);
+              await from("203.0.113.3", email, PASSWORD).expect(429);
+            }
+            expect(compare.mock.calls.filter(([, hash]) => hash === passwordHash)).toHaveLength(2);
+          } finally {
+            compare.mockRestore();
+          }
+        });
+
+        it("compares with the normalized stored email: an account stored with capitals or a trailing space can sign in", async () => {
+          addUser({ email: "Ana@X.pt " });
+          await from("203.0.113.1", "ana@x.pt", PASSWORD).expect(200);
+          await from("203.0.113.2", " ANA@x.PT", PASSWORD).expect(200);
+        });
+      });
+
+      describe("parallel sign-ins", () => {
+        let release = () => {};
+        // Also after a failed test, so held lookups do not break the following ones.
+        afterEach(() => { release(); release = () => {}; });
+
+        /** Holds account lookups until open(), or the end of the test, and reports how many are waiting. */
+        const holdLookups = () => {
+          const lookup = fake.usersRepository.findOne.getMockImplementation()!;
+          let open!: () => void;
+          const opened = new Promise<void>(resolve => (open = resolve));
+          let waiting = 0;
+          fake.usersRepository.findOne.mockImplementation(async args => { waiting++; await opened; return lookup(args); });
+          release = () => { open(); fake.usersRepository.findOne.mockImplementation(lookup); };
+          return { open, waiting: () => waiting };
+        };
+        const until = async (condition: () => boolean) => { while (!condition()) await new Promise(resolve => setTimeout(resolve, 5)); };
+
+        it.each(["ana@x.pt", "nobody@x.pt"])("checks no more passwords than the failure limit in a burst of wrong sign-ins (%s)", async email => {
+          process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "3";
+          addUser();
+          const results = await Promise.all(Array.from({ length: 12 }, (_, i) => from(`203.0.113.${i + 1}`, email, "Wrong#Horse1")));
+          expect(results.filter(r => r.status === 401)).toHaveLength(3);
+          const limited = results.filter(r => r.status === 429);
+          expect(limited).toHaveLength(9);
+          for (const response of limited) {
+            expect(response.body).toMatchObject({ friendlyMessage: AuthMessages.TOO_MANY_REQUESTS, errorMetadata: "TOO_MANY_REQUESTS" });
+            expect(Number(response.headers["retry-after"])).toBeGreaterThan(0);
+          }
+          expect(loginAttemptsInProgress()).toBe(0);
+          const after = await from("198.51.100.9", email, PASSWORD).expect(429);
+          expect(Number(after.headers["retry-after"])).toBeGreaterThan(3500);
+        });
+
+        it("asks to retry in 1 second while sign-ins in progress fill the limit, and successes leave no failure behind", async () => {
+          process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "2";
+          addUser();
+          const gate = holdLookups();
+          const held = [from("203.0.113.1", "ana@x.pt", PASSWORD), from("203.0.113.2", " ANA@x.pt", PASSWORD)].map(pending => pending.then(r => r));
+          await until(() => gate.waiting() === 2);
+          expect((await from("203.0.113.3", "ana@x.pt", PASSWORD).expect(429)).headers["retry-after"]).toBe("1");
+          gate.open();
+          expect((await Promise.all(held)).map(r => r.status)).toEqual([200, 200]);
+          expect(loginAttemptsInProgress()).toBe(0);
+          for (let i = 0; i < 3; i++) await from("203.0.113.4", "ana@x.pt", PASSWORD).expect(200);
+        });
+
+        it("releases the slot without counting a failure when validation, the lookup or the session transaction fails", async () => {
+          process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "1";
+          addUser();
+          const log = jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+          try {
+            for (let i = 0; i < 2; i++) {
+              await http().post("/api/vetcare/auth/login").send({ email: "ana@x.pt" }).expect(400);
+              fake.usersRepository.findOne.mockRejectedValueOnce(new Error("lookup failed"));
+              await from("203.0.113.1", "ana@x.pt", PASSWORD).expect(500);
+              fake.dataSource.transaction.mockRejectedValueOnce(new Error("transaction failed"));
+              await from("203.0.113.1", "ana@x.pt", PASSWORD).expect(500);
+            }
+          } finally {
+            log.mockRestore();
+          }
+          expect(loginAttemptsInProgress()).toBe(0);
+          await from("203.0.113.1", "ana@x.pt", PASSWORD).expect(200);
+        });
+
+        it("keeps the slot while the work runs after the client disconnects", async () => {
+          process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "1";
+          addUser();
+          const gate = holdLookups();
+          const aborted = from("203.0.113.1", "ana@x.pt", "Wrong#Horse1");
+          aborted.then(() => undefined, () => undefined);
+          await until(() => gate.waiting() === 1);
+          aborted.abort();
+          await new Promise(resolve => setTimeout(resolve, 50));
+          await from("203.0.113.2", "ana@x.pt", "Wrong#Horse1").expect(429);
+          gate.open();
+          await until(() => loginAttemptsInProgress() === 0);
+          await from("203.0.113.2", "ana@x.pt", PASSWORD).expect(429);
+        });
+      });
+
+      describe("password reset", () => {
+        const WRONG = "Wrong#Horse1";
+        let issued = 0;
+        const reset = (ip: string, resetToken: string) => http().put("/api/vetcare/auth/reset-password").set("X-Forwarded-For", ip)
+          .send({ resetToken, newPassword: NEW_PASSWORD, confirmNewPassword: NEW_PASSWORD });
+        const resetToken = (userId = "u-1") => {
+          const token = String(++issued).padStart(64, "0");
+          fake.db.resets.push({ userId, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 3_600_000), usedAt: null });
+          return token;
+        };
+
+        it.each([
+          ["IP + email", "2", "20"],
+          ["failed sign-ins", "20", "2"],
+          ["both", "2", "2"],
+        ])("lifts the 429 of the %s limit: the owner signs in at once from the IP that failed", async (_limit, perIpEmail, failures) => {
+          process.env.AUTH_LOGIN_LIMIT_PER_IP_EMAIL = perIpEmail;
+          process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = failures;
+          addUser();
+          await from("192.0.2.1", "ana@x.pt", WRONG).expect(401);
+          await from("192.0.2.1", "ana@x.pt", WRONG).expect(401);
+          await from("192.0.2.1", "ana@x.pt", PASSWORD).expect(429);
+          await reset("192.0.2.1", resetToken()).expect(200);
+          await from("192.0.2.1", "ana@x.pt", NEW_PASSWORD).expect(200);
+        });
+
+        it("uses the normalized stored email, also when the link is opened on another device", async () => {
+          process.env.AUTH_LOGIN_LIMIT_PER_IP_EMAIL = "1";
+          process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "1";
+          addUser({ email: "Ana@X.pt " });
+          await from("192.0.2.1", "ana@x.pt", WRONG).expect(401);
+          await from("192.0.2.1", "ana@x.pt", WRONG).expect(429);
+          await reset("198.51.100.20", resetToken()).expect(200);
+          await from("192.0.2.1", "ANA@x.pt", NEW_PASSWORD).expect(200);
+        });
+
+        it("clears nothing when the reset is refused or its transaction fails at the commit", async () => {
+          process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "1";
+          const user = addUser();
+          const passwordHash = user.passwordHash;
+          await from("192.0.2.2", "ana@x.pt", WRONG).expect(401);
+          await reset("192.0.2.2", "f".repeat(64)).expect(400);
+          await from("192.0.2.2", "ana@x.pt", PASSWORD).expect(429);
+
+          const log = jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+          try {
+            fake.dataSource.transaction.mockImplementationOnce(async work => {
+              await work(fake.dataSource.manager);
+              user.passwordHash = passwordHash;
+              throw new Error("commit failed");
+            });
+            await reset("192.0.2.2", resetToken()).expect(500);
+          } finally {
+            log.mockRestore();
+          }
+          await from("192.0.2.2", "ana@x.pt", PASSWORD).expect(429);
+        });
+
+        it("keeps the counters of other emails and the per-IP limit", async () => {
+          process.env.AUTH_LOGIN_LIMIT_PER_IP = "5";
+          process.env.AUTH_LOGIN_LIMIT_PER_IP_EMAIL = "1";
+          addUser();
+          await from("192.0.2.3", "ana@x.pt", WRONG).expect(401);
+          await from("192.0.2.3", "other@x.pt", WRONG).expect(401);
+          await reset("192.0.2.3", resetToken()).expect(200);
+          await from("192.0.2.3", "other@x.pt", WRONG).expect(429);
+          await from("192.0.2.3", "ana@x.pt", NEW_PASSWORD).expect(200);
+          await from("192.0.2.3", "third@x.pt", WRONG).expect(401);
+          // Sixth attempt of the IP.
+          await reset("192.0.2.3", resetToken()).expect(200);
+          await from("192.0.2.3", "ana@x.pt", NEW_PASSWORD).expect(429);
+        });
+
+        it("does not count a failure that started before the reset and ends after it, but keeps its slot until then", async () => {
+          process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "1";
+          addUser();
+          const lookup = fake.usersRepository.findOne.getMockImplementation()!;
+          let open!: () => void;
+          const opened = new Promise<void>(resolve => (open = resolve));
+          let waiting = false;
+          fake.usersRepository.findOne.mockImplementationOnce(async args => { waiting = true; await opened; return lookup(args); });
+          try {
+            const old = from("192.0.2.4", "ana@x.pt", WRONG).then(response => response);
+            while (!waiting) await new Promise(resolve => setTimeout(resolve, 5));
+            await reset("192.0.2.4", resetToken()).expect(200);
+            expect(loginAttemptsInProgress()).toBe(1);
+            expect((await from("192.0.2.4", "ana@x.pt", NEW_PASSWORD).expect(429)).headers["retry-after"]).toBe("1");
+            open();
+            expect((await old).status).toBe(401);
+          } finally {
+            open();
+          }
+          expect(loginAttemptsInProgress()).toBe(0);
+          await from("192.0.2.4", "ana@x.pt", NEW_PASSWORD).expect(200);
+          // Failures that start after the reset count as usual.
+          await from("192.0.2.4", "ana@x.pt", WRONG).expect(401);
+          await from("192.0.2.4", "ana@x.pt", NEW_PASSWORD).expect(429);
+        });
+      });
+
       it("keeps one counter per normalized email (hashed key) and none for requests rejected by validation", async () => {
         process.env.AUTH_LOGIN_FAILURES_PER_EMAIL = "5";
         const before = authRateLimitBucketCount();
@@ -463,6 +700,31 @@ describe("Auth v2 sessions over HTTP (in-memory database)", () => {
       await http().post("/api/vetcare/auth/forgot-password").type("form").send({ email: "ana@x.pt" }).expect(415);
       await http().put("/api/vetcare/auth/reset-password").type("form").send({ resetToken: "x", newPassword: PASSWORD, confirmNewPassword: PASSWORD }).expect(415);
       await http().post("/api/vetcare/auth/refresh").set(XHR).type("form").send({ a: "1" }).expect(415);
+    });
+
+    it("answers 415, not 500 or 413, to a non-JSON body that the body parser itself refuses", async () => {
+      const oversized = `email=ana@x.pt&password=${"x".repeat(110_000)}`;
+      for (const path of ["login", "LOGIN/", "login?a=1", "forgot-password"]) {
+        expect((await http().post(`/api/vetcare/auth/${path}`).type("form").send(oversized).expect(415)).body).toEqual(unsupported);
+      }
+      expect((await http().post("/api/vetcare/auth/login").set("Content-Type", "application/x-www-form-urlencoded; charset=utf-16").send("a=1").expect(415)).body).toEqual(unsupported);
+      expect((await http().post("/api/vetcare/auth/login").type("form").set("Content-Encoding", "secret").send("a=1").expect(415)).body).toEqual(unsupported);
+    });
+
+    it("answers a safe 4xx to a JSON body that the body parser refuses", async () => {
+      const json = (headers: Record<string, string>, body: string) =>
+        http().post("/api/vetcare/auth/login").set({ "Content-Type": "application/json", ...headers }).send(body);
+      const body = JSON.stringify({ email: "ana@x.pt", password: PASSWORD });
+      const answer = (status: number, friendlyMessage: string) =>
+        ({ status, success: false, result: null, friendlyMessage, errorMetadata: status === 400 ? "INVALID_VALUE" : "HTTP_ERROR" });
+      expect((await json({ "Content-Type": "application/json; charset=iso-8859-1" }, body).expect(415)).body).toEqual(answer(415, BodyParserMessages.UNSUPPORTED_ENCODING));
+      expect((await json({ "Content-Encoding": "secret" }, body).expect(415)).body).toEqual(answer(415, BodyParserMessages.UNSUPPORTED_ENCODING));
+      expect((await json({}, JSON.stringify({ email: "x".repeat(110_000) })).expect(413)).body).toEqual(answer(413, BodyParserMessages.TOO_LARGE));
+      for (const encoding of ["gzip", "br"]) {
+        expect((await json({ "Content-Encoding": encoding }, body).expect(400)).body).toEqual(answer(400, BodyParserMessages.MALFORMED));
+      }
+      // The parser's own message would quote the body.
+      expect((await json({}, '{"password":Secret').expect(400)).body).toEqual(answer(400, BodyParserMessages.MALFORMED));
     });
 
     it("accepts refresh, logout and logout-all without a body or Content-Type, as the frontend sends them", async () => {

@@ -36,12 +36,14 @@ describe("AuthService rejects inactive or deleted accounts", () => {
   });
 
   it("refuses sign-in for inactive and unknown accounts with the same generic message", async () => {
-    usersRepository.findOne.mockResolvedValue({ id: "U-1", isActive: false, passwordHash: hashSync("Secret#123456", 4) });
-    const inactive = auth.login(" User@Example.com ", "Secret#123456", { userAgent: null, ipAddress: null });
+    usersRepository.findOne.mockResolvedValue({ id: "U-1", email: "user@example.com", isActive: false, passwordHash: hashSync("Secret#123456", 4) });
+    const recordFailure = jest.fn();
+    const inactive = auth.login(" User@Example.com ", "Secret#123456", { userAgent: null, ipAddress: null }, recordFailure);
     await expect(inactive).rejects.toThrow(new UnauthorizedException(AuthMessages.INVALID_CREDENTIALS));
     expect(usersRepository.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: { email: "user@example.com" } }));
     usersRepository.findOne.mockResolvedValue(null);
-    await expect(auth.login("user@example.com", "Secret#123456", { userAgent: null, ipAddress: null }))
+    await expect(auth.login("user@example.com", "Secret#123456", { userAgent: null, ipAddress: null }, recordFailure))
       .rejects.toThrow(new UnauthorizedException(AuthMessages.INVALID_CREDENTIALS));
+    expect(recordFailure).toHaveBeenCalledTimes(2);
   });
 });
